@@ -2,6 +2,7 @@
 import { SEO } from "astro-seo";
 import TopNav from "../components/TopNav.astro";
 import { UIPortalInpageNav } from "../components/ui-portal-inpage-nav.js";
+import MarioOverlayOptIn from "./partials/MarioOverlayOptIn.astro";
 
 const site = Astro.site || Astro.url.origin;
 const canonicalURL = new URL(Astro.url.pathname, site).toString();
@@ -308,6 +309,7 @@ if (items.length > 0 && componentsByCategory.size === 0) {
             </div>
         </div>
     </footer>
+<MarioOverlayOptIn />
 </body>
 
 <script>

@@ -1,6 +1,7 @@
 ---
 import { SEO } from "astro-seo";
 import TopNav from "../components/TopNav.astro";
+import MarioOverlayOptIn from "./partials/MarioOverlayOptIn.astro";
 
 const site = Astro.site || Astro.url.origin;
 const canonicalURL = new URL(Astro.url.pathname, site).toString();
@@ -125,5 +126,6 @@ const { title } = Astro.props;
             }
         });
     </script>
+    <MarioOverlayOptIn />
 </body>
 </html>

@@ -4,6 +4,7 @@ import { SEO } from "astro-seo";
 
 import { UIPortalFooter } from "../components/ui-portal-footer.js";
 import { UIPortalMainNav } from "../components/ui-portal-main-nav.js";
+import MarioOverlayOptIn from "./partials/MarioOverlayOptIn.astro";
 
 const site = Astro.site || Astro.url.origin;
 const canonicalURL = new URL(Astro.url.pathname, site).toString();
@@ -378,5 +379,6 @@ const footerData = [
         }
       }
     </style>
+    <MarioOverlayOptIn />
   </body>
 </html>

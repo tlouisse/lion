@@ -1,0 +1,28 @@
+---
+/**
+ * Opt-in easter egg: plays the Super Mario World overlay on top of the portal.
+ *
+ * Dev-only and inert unless the page explicitly asks for it, so it can never reach a reader.
+ * The `?mario` switch is read in the BROWSER by the loader, not here: the portal's pages are
+ * static, so at render time `Astro.url.search` is empty and a server-side check can never see
+ * the query (measured: `enabled=false;dev=true;search=`).
+ *
+ *   /next?mario        -> the overlay built locally in the separate smw-lion-canvas project
+ *                         (`tools/make_overlay.py`, served there by its vite dev server)
+ *   /next?mario=<url>  -> an overlay served from somewhere else
+ *
+ * The overlay itself is ROM-derived Nintendo art and is deliberately NOT in this repository;
+ * only public/mario-overlay-opt-in.js, which wires a URL up, is committed.
+ * Controls: WASD/arrows move, space jumps, shift runs, X does the cape spin, F8 shows colliders.
+ */
+---
+
+{
+  import.meta.env.DEV && (
+    <script
+      is:inline
+      defer
+      src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/mario-overlay-opt-in.js`}
+    />
+  )
+}

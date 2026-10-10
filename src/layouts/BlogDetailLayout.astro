@@ -1,6 +1,7 @@
 ---
 import { SEO } from "astro-seo";
 import TopNav from "../components/TopNav.astro";
+import MarioOverlayOptIn from "./partials/MarioOverlayOptIn.astro";
 import { UIPortalInpageNav } from "../components/ui-portal-inpage-nav.js";
 
 const site = Astro.site || Astro.url.origin;
@@ -248,5 +249,6 @@ const transformedHeadings = headings.map(h => ({
             }
         });
     </script>
+<MarioOverlayOptIn />
 </body>
 </html>

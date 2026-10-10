@@ -1,6 +1,7 @@
 ---
 import { SEO } from "astro-seo";
 import TopNav from "../components/TopNav.astro";
+import MarioOverlayOptIn from "./partials/MarioOverlayOptIn.astro";
 
 interface Props {
   title?: string;
@@ -101,6 +102,7 @@ const { title = "Components - Lion UI", components = [] } = Astro.props;
             </div>
         </div>
     </footer>
+<MarioOverlayOptIn />
 </body>
 </html>
 
