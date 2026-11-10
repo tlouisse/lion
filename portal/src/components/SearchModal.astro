@@ -111,7 +111,12 @@ const { uiOptions = { showImages: false } } = Astro.props as Props;
     <h2>Search</h2>
     <p>Find components, guides, and documentation</p>
   </div>
-  <Search id="search" className="pagefind-ui" uiOptions={uiOptions} client:load />
+  {/*
+    astro-pagefind's Search is an .astro component: it renders the [data-pagefind-ui] host and ships
+    its own client script that constructs PagefindUI on astro:page-load/DOMContentLoaded. A hydration
+    directive on an Astro component does nothing except make Astro warn on every page, so it is gone.
+  */}
+  <Search id="search" className="pagefind-ui" uiOptions={uiOptions} />
 </dialog>
 
 <script>
