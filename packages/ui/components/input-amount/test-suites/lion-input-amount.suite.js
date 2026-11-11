@@ -360,6 +360,47 @@ export function runInputAmountSuite({
       expect(currLabel?.innerText).to.equal('EUR');
     });
 
+    describe('invalid currency', () => {
+      /** @param {LionInputAmount} el */
+      const getCurrencyNode = el =>
+        /** @type {HTMLElement[]} */ (Array.from(el.children)).find(
+          child => child.slot === 'after',
+        );
+
+      it('rejects updateComplete with a RangeError and removes the currency node for an invalid currency', async () => {
+        const el = /** @type {LionInputAmount} */ (
+          await fixture(`<${tagString} currency="EUR"></${tagString}>`)
+        );
+        el.modelValue = 123;
+        await el.updateComplete;
+        el.currency = 'FOO1';
+        let error;
+        try {
+          await el.updateComplete;
+        } catch (e) {
+          error = e;
+        }
+        // An invalid currency code is a user error and is surfaced on purpose.
+        expect(error).to.be.instanceOf(RangeError);
+        expect(getCurrencyNode(el)).to.be.undefined;
+      });
+
+      it('recovers when a valid currency is set after an invalid one', async () => {
+        const el = /** @type {LionInputAmount} */ (
+          await fixture(`<${tagString} currency="EUR"></${tagString}>`)
+        );
+        el.currency = 'FOO1';
+        await el.updateComplete.catch(() => {});
+        el.currency = 'USD';
+        await el.updateComplete;
+
+        const currencyNode = getCurrencyNode(el);
+        expect(currencyNode?.innerText).to.equal('USD');
+        const { _inputNode } = getInputMembers(/** @type {* & LionInput} */ (el));
+        expect(_inputNode.getAttribute('aria-labelledby')).to.contain(currencyNode?.id);
+      });
+    });
+
     it('can override the currency label slot', async () => {
       const customTag = unsafeStatic(
         resolveSuiteTag(
