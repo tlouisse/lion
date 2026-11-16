@@ -136,11 +136,4 @@ describe('sb-action-logger', () => {
       expect(loggerCountEl).to.be.null;
     });
   });
-
-  describe('Potential Additional Features', () => {
-    it.skip('fires a sb-action-logged event when something is logged to the logger', async () => {
-      const el = await fixture(html`<sb-action-logger></sb-action-logger>`);
-      expect(el).to.be.true;
-    });
-  });
 });
