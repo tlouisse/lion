@@ -177,8 +177,6 @@ export function runTabsSuite({
         expect(panels[0]).to.be.not.visible;
         expect(panels[1]).to.be.visible;
       });
-
-      it.skip('have a DOM structure that allows them to be animated ', async () => {});
     });
 
     /**

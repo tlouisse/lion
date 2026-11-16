@@ -324,8 +324,6 @@ export function runAccordionSuite({
         expect(contents[0]).to.be.not.visible;
         expect(contents[1]).to.be.visible;
       });
-
-      it.skip('have a DOM structure that allows them to be animated ', async () => {});
     });
 
     /**
