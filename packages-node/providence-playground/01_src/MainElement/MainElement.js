@@ -146,7 +146,7 @@ export class MainElement extends PgElement {
   render() {
     return html`
       <div class="main-grid">
-        <header class="main-grid__header -l-flex" style="gap: var(--size-3);">
+        <header class="main-grid__header -l-flex" style="gap: 10px; justify-content: space-between;">
           <h1 class="-relative">
             providence<span class="-highlight-text"> playground</span>
             <sup class="-super-text">beta</sup>

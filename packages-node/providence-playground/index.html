@@ -5,6 +5,12 @@
     <link rel="icon" type="image/svg+xml" href="/stackblitz-favicon-editor.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>My first WebContainers app</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="01_src/core/open-props/open-props.css" />
     <link rel="stylesheet" href="01_src/core/open-props/open-props-themes.css" />
     <link rel="stylesheet" href="01_src/core/open-props/open-props-hsl-colors-for-themes.css" />
@@ -16,18 +22,20 @@
 
       html {
         block-size: 100%;
-        background-color: var(--surface-1);
-        color: var(--text-1);
+        background-color: #1c1f25;
+        color: #e6e6e6;
         accent-color: var(--brand);
       }
 
       body {
         min-block-size: 100%;
-        font-family: system-ui, sans-serif;
-        padding: var(--size-6);
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 14.5px;
+        line-height: 1.45;
+        padding: 0;
         display: grid;
-        place-content: center;
-        gap: var(--size-6);
+        place-content: stretch;
+        gap: 0;
       }
 
       @font-face {
