@@ -154,17 +154,6 @@ export function runProgressIndicatorSuite({
         expect(el.getAttribute('aria-valuenow')).to.equal('55');
       });
 
-      // TODO make this feature available
-      it.skip('supports valuetext', async () => {
-        const el = await fixture(html`
-          <${tag}
-            value="8"
-            value-text="{value}% (34 minutes) remaining"
-          ></${tag}>
-        `);
-        expect(el.getAttribute('aria-valuetext')).to.equal('8% (34 minutes) remaining');
-      });
-
       it('becomes indeterminate if value gets removed', async () => {
         const el = await fixture(html`<${tag} value="30"></${tag}> `);
         el.removeAttribute('value');
