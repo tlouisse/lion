@@ -3,6 +3,7 @@
 import heroGraphic from '../../public/hero-user-interfaces.svg?raw';
 import HomeLayout from "../layouts/HomeLayout.astro";
 import { getEntry } from "astro:content";
+import { HeroSelectRich } from '@lion/select-rich-skin';
 
 // Same convention as TopNav: BASE_URL without its trailing slash, so the headline's door links
 // resolve to /fundamentals/... on a root build and /lion/fundamentals/... under a base.
@@ -45,26 +46,19 @@ const {
                     inside this one, so without it a screen reader would read the whole option list as part of the heading.
                   -->
                   <a class="hero-pill" href="#robust">Robust.</a><br><span class="theme-picker">
-                      <button type="button" id="theme-picker-trigger" class="theme-picker__trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="theme-picker-label">
-                          <span id="theme-picker-label" class="theme-picker__value">Flexible.</span>
-                          <svg class="theme-picker__caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                      </button>
                       <!--
-                        The theme list is a modal dialog rather than a dropdown inside the headline. Reason, measured: the
-                        headline carries a scroll animation (filter: blur(0)) and .hero-content a transform, and both create a
-                        containing block — so a fixed element here anchored to the h1, not the viewport, and a bottom sheet
-                        came out the size of the heading. A modal dialog is promoted to the top layer and escapes all of
-                        that, and ::backdrop, Escape and focus handling come with it.
-                        On a phone it is a bottom sheet; on a wider screen the script places it under the word.
+                        The door is a real Lion component now: `select-rich` with the hero's own invoker skin. The word
+                        in the headline stays "Flexible." (the invoker's `word`), because it belongs to the sentence;
+                        the choice is shown in the listbox and on the document. Behaviour — keyboard, type-ahead,
+                        focus return, aria-activedescendant, the listbox/option roles — is upstream @lion/ui code, and
+                        the look is a skin, which is the whole point of the demo.
                       -->
-                      <dialog class="theme-picker__sheet" id="theme-picker-list" aria-labelledby="theme-picker-label">
-                          <ul class="theme-picker__options" role="listbox" aria-labelledby="theme-picker-label">
-                              <li role="option" class="theme-picker__option" id="theme-option-lion" data-theme-id="lion" aria-selected="true">Lion <span class="theme-picker__hint">the design system</span></li>
-                              <li role="option" class="theme-picker__option" id="theme-option-material" data-theme-id="material" aria-selected="false">Material <span class="theme-picker__hint">Material Design 3</span></li>
-                              <li role="option" class="theme-picker__option" id="theme-option-shoelace" data-theme-id="shoelace" aria-selected="false">Shoelace <span class="theme-picker__hint">web components</span></li>
-                              <li role="option" class="theme-picker__option" id="theme-option-baseui" data-theme-id="baseui" aria-selected="false">Base UI <span class="theme-picker__hint">unstyled primitives</span></li>
-                          </ul>
-                      </dialog>
+                      <hero-select-rich id="hero-theme" label="Design system" word="Flexible.">
+                          <lion-option .choiceValue=${'lion'} selected>Lion <span class="theme-picker__hint">the design system</span></lion-option>
+                          <lion-option .choiceValue=${'material'}>Material <span class="theme-picker__hint">Material Design 3</span></lion-option>
+                          <lion-option .choiceValue=${'shoelace'}>Shoelace <span class="theme-picker__hint">web components</span></lion-option>
+                          <lion-option .choiceValue=${'baseui'}>Base UI <span class="theme-picker__hint">unstyled primitives</span></lion-option>
+                      </hero-select-rich>
                   </span><br><a class="hero-pill" href="#user-interfaces">User Interfaces.</a><br><br><a class="hero-pill" href="#everywhere">For Everyone.</a>
               </h1>
               <p class="hero-subtitle">{slogan}</p>
@@ -158,6 +152,15 @@ const {
 
 <script>
   /*
+   * Lion's elements are never in the global registry - they are scoped inside a host - so the hero's own
+   * select-rich has to be defined by its consumer, exactly as the /select-skin/ page does it.
+   */
+  import '@lion/ui/select-rich.js';
+  import { HeroSelectRich } from '@lion/select-rich-skin';
+
+  customElements.define('hero-select-rich', HeroSelectRich);
+
+  /*
    * The headline's theme picker. A listbox in the APG sense: a button that opens a list of options, closed by Escape or a
    * click outside, walkable with the arrow keys. Choosing one stores it globally — data-demo-theme on <html> plus
    * localStorage — so a later skin can read one value per document.
@@ -168,11 +171,51 @@ const {
    * Deliberately not data-theme: that is the light/dark choice, written by ThemeInit, and this must not fight it.
    */
   const KEY = 'lion-portal-demo-theme';
-  const trigger = document.getElementById('theme-picker-trigger');
-  const list = document.getElementById('theme-picker-list');
+  const picker = document.getElementById('hero-theme');
 
-  if (trigger && list) {
-    const options = [...list.querySelectorAll('[role="option"]')];
+  if (picker) {
+    /*
+     * The look of the hero's own control, per design system. The behaviour is Lion's either way; only these values
+     * change, which is the point of the demo: a lean behaviour layer, and the design language on top of it.
+     *
+     * Lion's entry is empty on purpose — the invoker's own defaults are the headline's pill, so "by default it is
+     * styled as the current element" holds by construction rather than by a copy of the values.
+     */
+    const SKINS = {
+      lion: {},
+      material: {
+        '--hero-font': 'inherit',
+        '--hero-font-style': 'normal',
+        '--hero-font-weight': '500',
+        '--hero-radius': '4px',
+        '--hero-padding': '0.08em 0.18em',
+        '--hero-shadow': 'none',
+        '--hero-background': 'var(--skin-surface-variant, #e7e0ec)',
+        '--hero-background-hover': 'color-mix(in srgb, var(--skin-surface-variant, #e7e0ec) 92%, var(--skin-on-surface, #1d1b20))',
+        '--hero-border': 'none',
+        '--hero-border-bottom': '1px solid var(--skin-on-surface, #1d1b20)',
+      },
+      shoelace: {
+        '--hero-font': 'inherit',
+        '--hero-font-style': 'normal',
+        '--hero-font-weight': '500',
+        '--hero-radius': '8px',
+        '--hero-padding': '0.08em 0.18em',
+        '--hero-shadow': 'none',
+        '--hero-background': 'var(--skin-surface, #ffffff)',
+      },
+      baseui: {
+        '--hero-font': 'inherit',
+        '--hero-font-style': 'normal',
+        '--hero-font-weight': '500',
+        '--hero-radius': '0',
+        '--hero-padding': '0.08em 0.18em',
+        '--hero-shadow': 'none',
+        '--hero-background': 'transparent',
+      },
+    };
+
+    const KEY = 'lion-portal-demo-theme';
     const read = () => {
       try {
         return localStorage.getItem(KEY);
@@ -187,77 +230,36 @@ const {
         /* the theme is a comfort setting, not a requirement */
       }
     };
-    // Under the word on a wide screen; on a phone the stylesheet makes it a bottom sheet, where position does not matter.
-    const place = () => {
-      if (window.matchMedia('(max-width: 1023px)').matches) {
-        return;
-      }
-      const rect = trigger.getBoundingClientRect();
-      const sheet = list.getBoundingClientRect();
-      const left = Math.min(rect.left, window.innerWidth - sheet.width - 16);
-      list.style.left = `${Math.max(16, left)}px`;
-      list.style.top = `${rect.bottom + 8}px`;
-    };
-    const open = expanded => {
-      trigger.setAttribute('aria-expanded', String(expanded));
-      if (expanded) {
-        if (!list.open) list.showModal();
-        place();
-        options.find(option => option.getAttribute('aria-selected') === 'true')?.focus();
-      } else if (list.open) {
-        list.close();
-      }
-    };
-    const select = (id, { moveFocus = true } = {}) => {
+    const apply = id => {
       document.documentElement.dataset.demoTheme = id;
-      write(id);
-      options.forEach(option => option.setAttribute('aria-selected', String(option.dataset.themeId === id)));
-      open(false);
-      // Only when a person picked it: the initial call must not focus the trigger, or it would render in its
-      // focus-visible state on every page load (measured as a 12% fill against the resting 7%).
-      if (moveFocus) trigger.focus();
+      const vars = SKINS[id] ?? {};
+      // Clear the previous skin first, so a value cannot leak from one design system into the next.
+      Object.values(SKINS).forEach(skin => Object.keys(skin).forEach(name => picker.style.removeProperty(name)));
+      Object.entries(vars).forEach(([name, value]) => picker.style.setProperty(name, value));
     };
 
-    // The stored choice wins; without one the markup's own default (Lion) stands.
-    const stored = read();
-    select(options.some(option => option.dataset.themeId === stored) ? stored : 'lion', { moveFocus: false });
+    // `choiceValue` has no attribute to reflect to, so the options' values are set here; the markup's
+    // `selected` is not enough on its own.
+    const CHOICES = ['lion', 'material', 'shoelace', 'baseui'];
+    [...picker.querySelectorAll('lion-option')].forEach((option, index) => {
+      option.choiceValue = CHOICES[index];
+    });
 
-    trigger.addEventListener('click', () => open(!list.open));
-    options.forEach((option, index) => {
-      option.tabIndex = -1;
-      option.addEventListener('click', () => select(option.dataset.themeId));
-      option.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          select(option.dataset.themeId);
-        } else if (event.key === 'ArrowDown') {
-          event.preventDefault();
-          options[(index + 1) % options.length].focus();
-        } else if (event.key === 'ArrowUp') {
-          event.preventDefault();
-          options[(index - 1 + options.length) % options.length].focus();
-        }
-      });
+    const stored = read();
+    const initial = stored && SKINS[stored] ? stored : 'lion';
+    apply(initial);
+    // After the upgrade: setting modelValue before the element and its options exist is a no-op, which is why the
+    // first attempt left it empty.
+    customElements.whenDefined('hero-select-rich').then(() => {
+      picker.modelValue = initial;
     });
-    trigger.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        open(true);
-      } else if (event.key === 'Escape') {
-        open(false);
+
+    picker.addEventListener('model-value-changed', event => {
+      const id = event.detail?.value ?? picker.modelValue;
+      if (SKINS[id]) {
+        apply(id);
+        write(id);
       }
-    });
-    // A modal dialog closes itself on Escape; these two keep the trigger's state honest for any other dismissal.
-    list.addEventListener('close', () => {
-      trigger.setAttribute('aria-expanded', 'false');
-      trigger.focus();
-    });
-    list.addEventListener('click', event => {
-      // The dialog element itself is the area outside the listbox: a tap there is a dismissal.
-      if (event.target === list) open(false);
-    });
-    window.addEventListener('resize', () => {
-      if (list.open) place();
     });
   }
 </script>
