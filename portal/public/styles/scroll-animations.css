@@ -57,14 +57,27 @@
     }
 }
 
+/*
+ * `to` carries no filter on purpose. A filter makes the element a containing block for absolutely positioned
+ * descendants, and with animation-fill-mode the end state keeps applying - so `filter: blur(0)` on the headline was
+ * still in force after the animation finished. Measured consequences: the hero's select-rich listbox positioned
+ * itself against the h1 instead of its own wrapper (x 1036 against the wrapper's 594), and the headline permanently
+ * sat in a filter, which is the blur that was reported on text fully in view. The effect is unchanged; only the
+ * resting state stops declaring a filter.
+ */
+/*
+ * No filter in either state. A filter makes the element a containing block for absolutely positioned descendants,
+ * and `filter: none` does not help - the browser resolves it to the neutral `blur(0px)`, which still counts.
+ * Measured: with the end state declaring one, the h1 computed to `blur(0px)`, the hero's select-rich listbox
+ * positioned itself against the h1 rather than its wrapper (x 1036 against 594), and the headline permanently sat
+ * inside a filter - which is the blur that was reported on text fully in view. The entrance is opacity only now.
+ */
 @keyframes blur-in {
     from {
         opacity: 0;
-        filter: blur(10px);
     }
     to {
         opacity: 1;
-        filter: blur(0);
     }
 }
 

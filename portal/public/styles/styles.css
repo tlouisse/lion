@@ -584,6 +584,15 @@ main {
     text-decoration: none;
 }
 
+/*
+ * Robust. is the claim the other three words qualify, so it is the boldest thing in the sentence: 800 against the
+ * 600 the h1 and the other three doors are drawn at. Manrope is loaded at 600/700/800, so this is a real weight and
+ * not a synthetic one.
+ */
+.hero-pill--bolder {
+    font-weight: 800;
+}
+
 
 
 .hero-pill:hover,
@@ -604,8 +613,38 @@ main {
     display: inline-block;
 }
 
+/*
+ * The hero is a dark block, so it declares its own color-scheme. Every token in the portal is a light-dark() pair,
+ * and light-dark() resolves by color-scheme - which a shadow root does not inherit. Measured before this: the
+ * invoker's ink was rgb(17, 17, 17) and an option label rgb(17, 17, 17) on a hero whose heading is
+ * rgb(255, 255, 255), i.e. near-invisible text and a near-invisible pill. Declaring it here fixes both at once.
+ */
+.hero {
+    color-scheme: dark;
+}
+
+/*
+ * Lion puts a <label slot="label"> in the light DOM (FormControlMixin creates it) as well as one inside its own
+ * shadow, and `label-sr-only` hides only the shadow copy - measured: the shadow's .form-field__label had
+ * clip: inset(100%) while the slotted label sat at 516x109 with clip-path: none at the headline's own 80px. So the
+ * accessible name stays and the visible duplicate goes.
+ */
+.theme-picker label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* The listbox anchors to the select-rich, not to whatever happens to be positioned further up. */
 .theme-picker hero-select-rich {
     display: inline-block;
+    position: relative;
 }
 
 /* The closed control shrink-wraps the word instead of taking the headline's full width. */
@@ -620,14 +659,16 @@ main {
  */
 .theme-picker lion-options,
 .theme-picker lion-options[style] {
-    position: absolute !important;
-    /* Lion's overlay positions itself with a transform; left/top/bottom lose against it however specific they are. */
+    /*
+     * Fixed, and placed by the script. Lion's overlay put the list at x 1036 while its trigger sits at 594 - moving
+     * `left` and watching the box follow exactly showed the offsets do apply, against an anchor that is not the
+     * wrapper. The h1's filter used to be a containing block too; that is gone (see scroll-animations.css), and
+     * fixed takes the anchor out of the question entirely. The script writes the invoker's own rect in.
+     */
+    position: fixed !important;
     transform: none !important;
-    top: calc(100% + 8px) !important;
-    left: 0 !important;
-    right: auto !important;
-    bottom: auto !important;
-    z-index: 40;
+    inset: auto !important;
+    z-index: 60;
     min-width: 240px;
     max-height: min(60vh, 420px);
     overflow: auto;
@@ -666,10 +707,7 @@ main {
     .theme-picker lion-options[style] {
         position: fixed !important;
         transform: none !important;
-        top: auto !important;
-        bottom: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
+        inset: auto 0 0 0 !important;
         width: auto !important;
         min-width: 0;
         max-height: 70vh;

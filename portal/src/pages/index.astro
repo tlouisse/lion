@@ -45,7 +45,7 @@ const {
                     aria-label is explicit: an accessible name comes from a heading's contents, and the picker's listbox lives
                     inside this one, so without it a screen reader would read the whole option list as part of the heading.
                   -->
-                  <a class="hero-pill" href="#robust">Robust.</a><br><span class="theme-picker">
+                  <a class="hero-pill hero-pill--bolder" href="#robust">Robust.</a><br><span class="theme-picker">
                       <!--
                         The door is a real Lion component now: `select-rich` with the hero's own invoker skin. The word
                         in the headline stays "Flexible." (the invoker's `word`), because it belongs to the sentence;
@@ -260,6 +260,46 @@ const {
     customElements.whenDefined('hero-select-rich').then(() => {
       picker.modelValue = initial;
     });
+
+    /*
+     * A frame loop, because nothing else fires reliably: the click lands on the invoker inside the shadow, the
+     * listbox is created on open, and Lion keeps rewriting the box as it re-measures. Observing mutations looked
+     * right and did not run, so while the list is open it is placed every frame - a rect read and two properties
+     * when it is, and nothing at all when it is not.
+     */
+    const follow = () => {
+      const listbox = document.querySelector('lion-options');
+      if (listbox && listbox.getBoundingClientRect().height > 2) placeListbox();
+      requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+
+    /*
+     * Place the listbox under the invoker. Lion's overlay anchored it elsewhere (x 1036 against the trigger's 594),
+     * and the box is fixed now, so its position is the viewport plus the invoker's own rect - a handful of numbers
+     * that cannot be got wrong by an ancestor.
+     */
+    const placeListbox = () => {
+      const listbox = document.querySelector('lion-options');
+      const invoker = picker.querySelector('hero-select-invoker');
+      if (!listbox || !invoker) return;
+      if (window.matchMedia('(max-width: 1023px)').matches) {
+        listbox.style.removeProperty('left');
+        listbox.style.removeProperty('top');
+        return;
+      }
+      const rect = invoker.getBoundingClientRect();
+      const width = listbox.getBoundingClientRect().width || 240;
+      const left = Math.max(16, Math.min(rect.left, window.innerWidth - width - 16));
+      /*
+       * `inset` goes back to auto in the same breath. Lion re-writes it while the list is open, and an inset that
+       * survives is *added* to left/top rather than replaced: measured 1630 = 594 + 1036 and 921 = 370 + 551, i.e.
+       * the list flew off the screen by exactly Lion's own offset.
+       */
+      listbox.style.setProperty('inset', 'auto', 'important');
+      listbox.style.setProperty('left', `${left}px`, 'important');
+      listbox.style.setProperty('top', `${rect.bottom + 8}px`, 'important');
+    };
 
     picker.addEventListener('model-value-changed', event => {
       const id = event.detail?.value ?? picker.modelValue;
