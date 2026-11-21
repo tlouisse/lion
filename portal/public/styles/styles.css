@@ -593,6 +593,92 @@ main {
     text-underline-offset: 0.12em;
 }
 
+/*
+ * The hero's select-rich. It is positioned so the listbox can be anchored to it: Lion renders the listbox as a
+ * light-DOM child (<lion-options>), and inside the headline a `fixed` overlay anchors to the h1 instead of the
+ * viewport, because the h1 carries a scroll animation whose filter creates a containing block. An absolute child
+ * of a positioned wrapper is anchored to the wrapper and does not care about any of that.
+ */
+.theme-picker {
+    position: relative;
+    display: inline-block;
+}
+
+.theme-picker hero-select-rich {
+    display: inline-block;
+}
+
+/* The closed control shrink-wraps the word instead of taking the headline's full width. */
+.theme-picker hero-select-invoker {
+    width: fit-content;
+    max-width: 100%;
+}
+
+/*
+ * The listbox. Lion's own <lion-options> is a light-DOM child, so the portal can style it: a card under the word
+ * on a wide screen, and the bottom sheet the hand-rolled version had on a phone.
+ */
+.theme-picker lion-options,
+.theme-picker lion-options[style] {
+    position: absolute !important;
+    /* Lion's overlay positions itself with a transform; left/top/bottom lose against it however specific they are. */
+    transform: none !important;
+    top: calc(100% + 8px) !important;
+    left: 0 !important;
+    right: auto !important;
+    bottom: auto !important;
+    z-index: 40;
+    min-width: 240px;
+    max-height: min(60vh, 420px);
+    overflow: auto;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    background: var(--card-bg, var(--surface, #fff));
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 18px 44px rgb(0 0 0 / 0.22);
+}
+
+.theme-picker lion-options [role='option'] {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+.theme-picker lion-options [role='option']:hover,
+.theme-picker lion-options [role='option'][aria-selected='true'] {
+    background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+
+.theme-picker lion-options .theme-picker__hint {
+    display: block;
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+/* On a phone: the bottom sheet, as it was. */
+@media (max-width: 1023px) {
+    .theme-picker lion-options,
+    .theme-picker lion-options[style] {
+        position: fixed !important;
+        transform: none !important;
+        top: auto !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: auto !important;
+        min-width: 0;
+        max-height: 70vh;
+        border-radius: 16px 16px 0 0;
+        border-bottom: none;
+        padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
 .theme-picker__trigger:hover,
 .theme-picker__trigger:focus-visible {
     background-color: color-mix(in srgb, var(--text-primary) 12%, transparent);

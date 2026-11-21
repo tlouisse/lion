@@ -53,7 +53,7 @@ const {
                         focus return, aria-activedescendant, the listbox/option roles — is upstream @lion/ui code, and
                         the look is a skin, which is the whole point of the demo.
                       -->
-                      <hero-select-rich id="hero-theme" label="Design system" word="Flexible.">
+                      <hero-select-rich id="hero-theme" label="Design system" label-sr-only word="Flexible.">
                           <lion-option .choiceValue=${'lion'} selected>Lion <span class="theme-picker__hint">the design system</span></lion-option>
                           <lion-option .choiceValue=${'material'}>Material <span class="theme-picker__hint">Material Design 3</span></lion-option>
                           <lion-option .choiceValue=${'shoelace'}>Shoelace <span class="theme-picker__hint">web components</span></lion-option>
@@ -157,8 +157,15 @@ const {
    */
   import '@lion/ui/select-rich.js';
   import { HeroSelectRich } from '@lion/select-rich-skin';
+  import { LionOption } from '@lion/ui/listbox.js';
 
   customElements.define('hero-select-rich', HeroSelectRich);
+  /*
+   * The options are light-DOM children of the select-rich, and a scoped registry only upgrades what is inside the
+   * host's shadow - so `lion-option` has to be in the global registry for these to upgrade at all. Measured before
+   * this: 0 elements with role=option, and modelValue stayed empty because there was nothing to select.
+   */
+  if (!customElements.get('lion-option')) customElements.define('lion-option', LionOption);
 
   /*
    * The headline's theme picker. A listbox in the APG sense: a button that opens a list of options, closed by Escape or a
