@@ -45,10 +45,13 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
           font-size: var(--hero-font-size, inherit);
           letter-spacing: var(--hero-letter-spacing, inherit);
           line-height: var(--hero-line-height, inherit);
-          color: var(--hero-color, var(--text-primary));
+          /* The ink comes from the headline, not from a token: a shadow root does not inherit color-scheme, so
+           * --text-primary resolved to its light branch inside the invoker - measured rgb(17, 17, 17) on a hero
+           * whose heading is rgb(255, 255, 255). currentColor is the colour the headline is drawn in. */
+          color: var(--hero-color, currentColor);
 
           /* The pill. */
-          background: var(--hero-background, color-mix(in srgb, var(--text-primary) 8%, transparent));
+          background: var(--hero-background, color-mix(in srgb, currentColor 8%, transparent));
           border: var(--hero-border, none);
           border-radius: var(--hero-radius, 0.28em);
           padding: var(--hero-padding, 0.10em 0.30em);
@@ -65,7 +68,7 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
 
         :host(:hover),
         :host(:focus-visible) {
-          background: var(--hero-background-hover, color-mix(in srgb, var(--text-primary) 12%, transparent));
+          background: var(--hero-background-hover, color-mix(in srgb, currentColor 12%, transparent));
         }
 
         /* The caret, at the headline's scale rather than a control's. */
