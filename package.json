@@ -17,6 +17,7 @@
     "format:prettier": "prettier \"**/*.{js,md,astro}\" \"packages/*/package.json\" \"package.json\" --write",
     "postinstall": "npx patch-package && npm run build:phone --workspace @lion/ui && npm run custom-elements-manifest",
     "lint": "wireit",
+    "lint:astro-scripts": "node ./scripts/check-inline-astro-scripts.mjs",
     "lint:eslint": "eslint --ext .js,.html .",
     "lint:markdownlint": "git ls-files '*.md' | xargs markdownlint --ignore '{.github/**/*.md,.changeset/*.md,**/CHANGELOG.md,packages/ui/_legacy-changelogs/*.md,packages-node/awesome-phonenumber/upstream/**,prev-portal/*.md,portal/*.md}'",
     "lint:phone-number-up-to-date": "node ./scripts/lint-phone-number-lib.js",
@@ -42,9 +43,11 @@
     "prepare-lion-playground": "npm run prepare-lion-playground:rocket && npm run prepare-lion-playground:astro",
     "prepare-lion-playground:rocket": "node packages-node/lion-playground/src/cli/generateAssets.js --package packages/ui --destination docs/_assets/lion-playground --deps '@lion/ui|lit'",
     "prepare-lion-playground:astro": "node packages-node/lion-playground/src/cli/generateAssets.js --package packages/ui --destination portal/public/lion-playground --deps '@lion/ui|lit' && node packages-node/lion-playground/src/cli/generateSandboxAssets.js --destination portal/public/lion-playground/playground-elements",
-    "prepare-node-demo": "node packages-node/node-demo-runner/src/cli/copyBrowserAssets.js --destination portal/public/lion-playground-node-demo && node packages-node/node-demo-runner/src/cli/generateImportMap.js --package packages-node/nodejs-helpers --expose-subpaths @lion/nodejs-helpers --destination portal/public/lion-playground-node-demo && node packages-node/node-demo-runner/src/cli/generateImportMap.js --package packages/ui --deps '@lion/ui,lit' --merge --destination portal/public/lion-playground-node-demo && node packages-node/node-demo-runner/src/cli/generateImportMap.js --package node_modules/@lit-labs/ssr --deps '@lit-labs/ssr,parse5,lit' --merge --destination portal/public/lion-playground-node-demo",
+    "prepare-node-demo": "node scripts/node-demo-cache-gate.mjs -- npm run prepare-node-demo:run",
+    "prepare-node-demo:run": "node packages-node/node-demo-runner/src/cli/copyBrowserAssets.js --destination portal/public/lion-playground-node-demo && node packages-node/node-demo-runner/src/cli/generateImportMap.js --package packages-node/nodejs-helpers --expose-subpaths @lion/nodejs-helpers --destination portal/public/lion-playground-node-demo && node packages-node/node-demo-runner/src/cli/generateImportMap.js --package packages/ui --deps '@lion/ui,lit' --merge --destination portal/public/lion-playground-node-demo && node packages-node/node-demo-runner/src/cli/generateImportMap.js --package node_modules/@lit-labs/ssr --deps '@lit-labs/ssr,parse5,lit' --merge --destination portal/public/lion-playground-node-demo",
     "prepare-node-demo:vendor": "node packages-node/lion-playground/src/cli/vendorImportMapTargets.js --import-map portal/public/lion-playground-node-demo --destination _site",
-    "prepare-lion-playground:vendor": "node packages-node/lion-playground/src/cli/vendorImportMapTargets.js --import-map portal/public/lion-playground --destination _site"
+    "prepare-lion-playground:vendor": "node packages-node/lion-playground/src/cli/vendorImportMapTargets.js --import-map portal/public/lion-playground --destination _site",
+    "dev:portal": "node scripts/dev-portal.mjs"
   },
   "workspaces": [
     "packages/*",
@@ -90,6 +93,7 @@
     "cross-env": "^7.0.3",
     "custom-element-jet-brains-integration": "^1.8.0",
     "es-module-lexer": "^1.7.0",
+    "esbuild": "^0.27.7",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-import": "^2.31.0",
@@ -237,6 +241,7 @@
   "wireit": {
     "lint": {
       "dependencies": [
+        "lint:astro-scripts",
         "lint:eslint",
         "lint:markdownlint",
         "lint:phone-number-up-to-date",

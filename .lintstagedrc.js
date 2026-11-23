@@ -1,6 +1,7 @@
 /* eslint-disable import/no-extraneous-dependencies */
 module.exports = {
   '*.js': ['eslint --fix', 'prettier --write'],
+  '*.astro': absolutePaths => [`node ./scripts/check-inline-astro-scripts.mjs ${absolutePaths.join(' ')}`],
   '*.md': [
     'prettier --write',
     "markdownlint --ignore '{.github/**/*.md,.changeset/*.md,**/CHANGELOG.md,packages/ui/_legacy-changelogs/*.md,prev-portal/*.md,portal/*.md}'",
