@@ -13,12 +13,31 @@
 //    project's own files as its filesystem. Reading them from the served project is what makes an edit re-run.
 //  - `ssr`: the same harness runs `server/render.js`, puts its response in the document, and `client/hydrate.js`
 //    takes over. Before anything runs, client/ is checked for imports a browser cannot have (Node builtins, server/).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import TopNav from '../components/TopNav.astro';
 import ThemeInit from '../components/ThemeInit.astro';
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const sandboxBaseUrl =
   process.env.PLAYGROUND_SANDBOX_BASE_URL || `${base}lion-playground/playground-elements`;
+
+// The two scoped-custom-element-registry polyfills the "scoped" modes demo, read at build time so
+// their raw (minified, third-party) text never has to survive being typed into a template literal
+// in the client script below - see the `<script type="application/json">` tags near the body's end,
+// and `scopedPolyfillSources` in the client script that reads them. Both are vendored under
+// portal/public (spec 0.x is on npm as @webcomponents/scoped-custom-element-registry; spec 1.x is
+// the redesign from poc/scoped-registry-spec-v1, not yet on npm - see that branch's
+// packages/ui/components/core/test/scoped-registry-v1/README for how it was built).
+const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const scopedPolyfillV0 = readFileSync(
+  `${repoRoot}/portal/public/lion-playground-node-demo/scoped-registry-v0.min.js`,
+  'utf8',
+);
+const scopedPolyfillV1 = readFileSync(
+  `${repoRoot}/portal/public/lion-playground-node-demo/scoped-registry-v1.min.js`,
+  'utf8',
+);
 ---
 
 <!DOCTYPE html>
@@ -58,6 +77,10 @@ const sandboxBaseUrl =
 
       <div class="toolbar playground-app">
         <div id="modes" role="tablist" aria-label="Mode"></div>
+        <button type="button" id="share-link" class="share-link">
+          <span class="material-symbols-outlined" aria-hidden="true">link</span>
+          <span>Copy link</span>
+        </button>
         <!-- Dark mode is the portal's own: the theme switch lives in the site header (TopNav) and ThemeInit keeps
              `data-theme` on <html> and the stored choice in sync, which is what the dark rules below follow. -->
       </div>
@@ -168,6 +191,8 @@ const sandboxBaseUrl =
       </nav>
     </main>
 
+    <script type="application/json" id="scoped-polyfill-v0" set:html={JSON.stringify(scopedPolyfillV0)} />
+    <script type="application/json" id="scoped-polyfill-v1" set:html={JSON.stringify(scopedPolyfillV1)} />
     <script>
       import 'playground-elements/playground-project.js';
       import 'playground-elements/playground-file-editor.js';
@@ -555,7 +580,7 @@ const sandboxBaseUrl =
       //     in-memory filesystem, seeded with the project's own files, with the project root as working directory;
       //  3. for ssr, the client: the server's response goes into the document and the client entry takes over, with
       //     its console reported as the browser's, not as the server's stdout.
-      const bootSourceFor = ({ names, entry, hydrate }) => `const checkBoundary = ${checkBoundary.toString()};
+      const bootSourceFor = ({ names, entry, hydrate, polyfill }) => `const checkBoundary = ${checkBoundary.toString()};
 const names = ${JSON.stringify(names)};
 const files = {};
 let styles = '';
@@ -566,6 +591,14 @@ for (const name of names) {
 }
 const report = (log, exitCode, written) =>
   window.parent.postMessage({ source: 'lion-node-demo-runner', log, exitCode, files: written || {} }, '*');
+
+// 0. Polyfills, evaluated as classic scripts in the order given, before anything imports a module
+// that defines a custom element: a scoped-custom-element-registry polyfill has to patch
+// \`customElements\`/\`attachShadow\` before any \`customElements.define\` call reaches them.
+const polyfillNames = ${JSON.stringify(polyfill || [])};
+for (const polyfillName of polyfillNames) {
+  (0, eval)(files['/' + polyfillName].content);
+}
 
 // What this document can actually do, measured *here* rather than assumed by the page. The worker's policy is
 // what stands in for a boundary in the same-origin posture, so its presence is checked instead of trusted.
@@ -805,6 +838,331 @@ console.log('hydrated: the button in the page is a', document.querySelector('lio
         },
       };
 
+      // Read from the JSON script tags the frontmatter wrote: the raw (minified) polyfill text never
+      // has to survive being typed into a JS template literal here (see the comment on those tags).
+      const scopedPolyfillV0 = JSON.parse(document.querySelector('#scoped-polyfill-v0').textContent);
+      const scopedPolyfillV1 = JSON.parse(document.querySelector('#scoped-polyfill-v1').textContent);
+      // The redesigned polyfill forces the spec 1.x code path even where the browser would otherwise
+      // use its own native support or no scoped-registry support at all - the "force" flag has to be
+      // set before the polyfill's own script runs, so it is one file, config then polyfill.
+      const scopedPolyfillV1Forced = `window.CustomElementRegistryPolyfill = { force: true };\n${scopedPolyfillV1}`;
+
+      // The three ScopedElementsMixin SSR scenarios share one implementation file: an "old" mixin that
+      // only speaks the 0.x contract (what @open-wc/scoped-elements@3 - and today's published Lion
+      // ScopedElementsMixin - implement) and a "hybrid" one that detects which contract the loaded
+      // polyfill (or native support) implements and reuses a declarative shadow root instead of
+      // replacing it (the shape proposed on poc/scoped-registry-spec-v1's ScopedElementsMixinV4).
+      const scopedElementsCore = `import { adoptStyles, isServer } from 'lit';
+
+export function withOldMixin(Base) {
+  return class extends Base {
+    static scopedElements;
+    static __registry;
+    get registry() { return this.constructor.__registry; }
+    set registry(value) { this.constructor.__registry = value; }
+    attachShadow(options) {
+      const { scopedElements } = this.constructor;
+      if (!this.registry) {
+        this.registry = new CustomElementRegistry();
+        for (const [tag, klass] of Object.entries(scopedElements ?? {})) this.registry.define(tag, klass);
+      }
+      return super.attachShadow({ ...options, customElements: this.registry, registry: this.registry });
+    }
+    createRenderRoot() {
+      const { shadowRootOptions, elementStyles } = this.constructor;
+      const root = this.attachShadow(shadowRootOptions ?? { mode: 'open' });
+      this.renderOptions.creationScope = root;
+      adoptStyles(root, elementStyles);
+      this.renderOptions.renderBefore ??= root.firstChild;
+      return root;
+    }
+  };
+}
+
+export const HASH_ATTRIBUTE = 'data-scoped-registry';
+
+export function registryHash(tagName, version) {
+  const input = tagName + '\\u0000' + version;
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return tagName + '-' + hash.toString(16).padStart(8, '0');
+}
+
+export function markupAttributes(hash) {
+  return {
+    [HASH_ATTRIBUTE]: hash,
+    'polyfill-shadowrootcustomelementregistry': '',
+    scopedcustomelementregistry: '',
+    'polyfill-scopedcustomelementregistry': '',
+  };
+}
+
+function pageRegistries() {
+  const globalScope = globalThis;
+  if (!globalScope.__scopedRegistryHydration) globalScope.__scopedRegistryHydration = new Map();
+  return globalScope.__scopedRegistryHydration;
+}
+export function registerScopedRegistry(hash, registry) {
+  pageRegistries().set(hash, registry);
+}
+export function claimScopedRegistry(root, registry) {
+  if (!root || !registry || root.customElementRegistry) return false;
+  if (typeof registry.initialize !== 'function') return false;
+  registry.initialize(root);
+  return true;
+}
+export function hydrateScopedRegistries(root = document) {
+  const registries = pageRegistries();
+  const claimed = [];
+  const unknown = [];
+  for (const host of root.querySelectorAll('[' + HASH_ATTRIBUTE + ']')) {
+    const hash = host.getAttribute(HASH_ATTRIBUTE);
+    const registry = registries.get(hash);
+    if (!registry) unknown.push(hash);
+    else if (claimScopedRegistry(host.shadowRoot, registry)) claimed.push(hash);
+  }
+  if (unknown.length) throw new Error('no registry registered for ' + unknown.join(', '));
+  return { claimed, unknown };
+}
+
+export function supportsScopedRegistryV0() {
+  return Boolean(globalThis.ShadowRoot?.prototype.createElement && globalThis.ShadowRoot?.prototype.importNode);
+}
+export function supportsScopedRegistryV1() {
+  if (supportsScopedRegistryV0()) return false;
+  const proto = globalThis.Element?.prototype;
+  return Boolean(proto && typeof Object.getOwnPropertyDescriptor(proto, 'customElementRegistry')?.get === 'function');
+}
+export function supportsScopedRegistry() {
+  return supportsScopedRegistryV0() || supportsScopedRegistryV1();
+}
+function scopedCreationScope(registry) {
+  return {
+    createElement(tagName) { return document.createElement(tagName, { customElementRegistry: registry }); },
+    importNode(node, deep = true) {
+      return document.importNode(node, deep ? { customElementRegistry: registry } : { selfOnly: true, customElementRegistry: registry });
+    },
+  };
+}
+function scopedRegistryInit(registry) {
+  if (supportsScopedRegistryV1()) return { customElementRegistry: registry };
+  if (supportsScopedRegistryV0()) return { customElements: registry, registry };
+  return {};
+}
+
+export function withHybridMixin(Base) {
+  return class extends Base {
+    static scopedElements;
+    static __registry;
+    get registry() { return this.constructor.__registry; }
+    set registry(value) { this.constructor.__registry = value; }
+    constructor(...args) {
+      super(...args);
+      if (isServer) {
+        this.registry = customElements;
+        for (const [tag, klass] of Object.entries(this.constructor.scopedElements || {})) this.defineScopedElement(tag, klass);
+      }
+    }
+    defineScopedElement(tagName, klass) {
+      if (!this.registry.get(tagName)) this.registry.define(tagName, klass);
+    }
+    attachShadow(options) {
+      const { scopedElements } = this.constructor;
+      const declarativeRoot = !isServer ? this.shadowRoot : null;
+      if (declarativeRoot) {
+        const rootRegistry = declarativeRoot.customElementRegistry;
+        if (rootRegistry) this.registry = rootRegistry;
+        else if (!this.registry) this.registry = supportsScopedRegistry() ? new CustomElementRegistry() : customElements;
+        if (this.registry && !rootRegistry) claimScopedRegistry(declarativeRoot, this.registry);
+        for (const [tag, klass] of Object.entries(scopedElements ?? {})) this.defineScopedElement(tag, klass);
+        return declarativeRoot;
+      }
+      if (!this.registry) {
+        this.registry = supportsScopedRegistry() ? new CustomElementRegistry() : customElements;
+        for (const [tag, klass] of Object.entries(scopedElements ?? {})) this.defineScopedElement(tag, klass);
+      }
+      return Element.prototype.attachShadow.call(this, { ...options, ...scopedRegistryInit(this.registry) });
+    }
+    createRenderRoot() {
+      const { shadowRootOptions, elementStyles } = this.constructor;
+      const root = this.attachShadow(shadowRootOptions ?? { mode: 'open' });
+      if (supportsScopedRegistryV1()) this.renderOptions.creationScope = scopedCreationScope(this.registry ?? null);
+      else if (supportsScopedRegistryV0()) this.renderOptions.creationScope = root;
+      if (root instanceof ShadowRoot) {
+        adoptStyles(root, elementStyles);
+        this.renderOptions.renderBefore ??= root.firstChild;
+      }
+      return root;
+    }
+  };
+}
+`;
+
+      const scopedChildAndOldHost = `import { LitElement, html } from 'lit';
+import { withOldMixin } from './core-scoped-elements.js';
+
+export class ChildEl extends LitElement {
+  render() { return html\`<span data-testid="child">child ok</span>\`; }
+}
+export class OldHostEl extends withOldMixin(LitElement) {
+  static scopedElements = { 'demo-ssr-child': ChildEl };
+  render() { return html\`<div data-testid="host">old-mixin host: <demo-ssr-child></demo-ssr-child></div>\`; }
+}
+customElements.define('demo-ssr-child', ChildEl);
+customElements.define('demo-ssr-old-host', OldHostEl);
+`;
+
+      const scopedOldHostRender = `import { render } from '@lit-labs/ssr';
+import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+import { html } from 'lit';
+import { writeFileSync } from 'fs';
+import '../client/app.js';
+
+const markup = await collectResult(render(html\`<demo-ssr-old-host></demo-ssr-old-host>\`));
+console.log('rendered', markup.length, 'characters of declarative-shadow-DOM markup:');
+console.log(markup);
+writeFileSync('response.html', markup);
+`;
+
+      const scopedOldHostHydrate = `await customElements.whenDefined('demo-ssr-old-host');
+const host = document.querySelector('demo-ssr-old-host');
+console.log(
+  'old-mixin host, after the platform upgraded it: shadow content is',
+  host.shadowRoot ? JSON.stringify(host.shadowRoot.innerHTML.slice(0, 120)) : '(no shadow root)',
+);
+`;
+
+      modes.scopedA = {
+        label: 'scoped a',
+        hint: 'old polyfill + old mixin',
+        note: 'Baseline - what every @lion/ui page running today does. The old ScopedElementsMixin (what @open-wc/scoped-elements@3, and the published @lion/ui, implement) speaks only the 0.x contract: the registry is created with attachShadow({ customElements }) and read back off the shadow root. server/render.js server-renders the declarative shadow DOM with @lit-labs/ssr; client/hydrate.js reports what the browser, running the 0.x polyfill, did with it.',
+        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
+        active: 'server/render.js',
+        run: {
+          entry: 'server/render.js',
+          hydrate: 'client/hydrate.js',
+          polyfill: ['client/polyfill-v0.js'],
+          status: 'Rendering with the 0.x polyfill…',
+        },
+        files: {
+          'client/polyfill-v0.js': scopedPolyfillV0,
+          'client/core-scoped-elements.js': scopedElementsCore,
+          'client/app.js': scopedChildAndOldHost,
+          'server/render.js': scopedOldHostRender,
+          'client/hydrate.js': scopedOldHostHydrate,
+          'client/styles.css': canvasStyles,
+        },
+      };
+
+      modes.scopedB = {
+        label: 'scoped b',
+        hint: 'new polyfill + old mixin — avoid',
+        note: 'The scenario to avoid: the redesigned (spec 1.x) scoped-custom-element-registry polyfill, forced, under the SAME old ScopedElementsMixin as scoped a. The old mixin always builds a 0.x-shaped attachShadow({ customElements, registry }) call; under the 1.x polyfill the resulting root has no importNode, and lit-html throws the moment it has to clone the child into it. Open the preview console (output below) to see the real error.',
+        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
+        active: 'server/render.js',
+        run: {
+          entry: 'server/render.js',
+          hydrate: 'client/hydrate.js',
+          polyfill: ['client/polyfill-v1-forced.js'],
+          status: 'Rendering with the 1.x polyfill, forced…',
+        },
+        files: {
+          'client/polyfill-v1-forced.js': scopedPolyfillV1Forced,
+          'client/core-scoped-elements.js': scopedElementsCore,
+          'client/app.js': scopedChildAndOldHost,
+          'server/render.js': scopedOldHostRender,
+          'client/hydrate.js': `await customElements.whenDefined('demo-ssr-old-host');
+const host = document.querySelector('demo-ssr-old-host');
+console.log(
+  'old-mixin host, after the platform tried to upgrade it: shadow content is',
+  host.shadowRoot ? JSON.stringify(host.shadowRoot.innerHTML.slice(0, 120)) : '(no shadow root)',
+  '— check the console for a TypeError on importNode.',
+);
+`,
+          'client/styles.css': canvasStyles,
+        },
+      };
+
+      modes.scopedC = {
+        label: 'scoped c',
+        hint: 'hybrid: new polyfill + both mixins',
+        note: 'The redesigned polyfill (forced) with BOTH mixins on the same page: a hybrid ScopedElementsMixin (poc/scoped-registry-spec-v1\'s ScopedElementsMixinV4 shape) that detects the contract at runtime and reuses a declarative shadow root instead of replacing it, next to the unmodified old mixin from scoped a/b. The hybrid host hydrates correctly; the old-mixin host on the very same page still breaks, exactly as in scoped b. A polyfill that understands both API generations does not make an old-mixin component safe - that detection has to live in the mixin, which is the point of the hybrid one.',
+        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js', 'client/hydrate.js'],
+        active: 'client/core-scoped-elements.js',
+        run: {
+          entry: 'server/render.js',
+          hydrate: 'client/hydrate.js',
+          polyfill: ['client/polyfill-v1-forced.js'],
+          status: 'Rendering hybrid + old hosts with the 1.x polyfill, forced…',
+        },
+        files: {
+          'client/polyfill-v1-forced.js': scopedPolyfillV1Forced,
+          'client/core-scoped-elements.js': scopedElementsCore,
+          'client/app.js': `import { LitElement, html } from 'lit';
+import { withOldMixin, withHybridMixin, registryHash, markupAttributes } from './core-scoped-elements.js';
+
+export class ChildEl extends LitElement {
+  render() { return html\`<span data-testid="child">child ok</span>\`; }
+}
+export class OldHostEl extends withOldMixin(LitElement) {
+  static scopedElements = { 'demo-ssr-child': ChildEl };
+  render() { return html\`<div data-testid="host">old-mixin host: <demo-ssr-child></demo-ssr-child></div>\`; }
+}
+export class HybridHostEl extends withHybridMixin(LitElement) {
+  static scopedElements = { 'demo-ssr-child': ChildEl };
+  render() { return html\`<div data-testid="host">hybrid-mixin host: <demo-ssr-child></demo-ssr-child></div>\`; }
+}
+customElements.define('demo-ssr-child', ChildEl);
+customElements.define('demo-ssr-old-host', OldHostEl);
+customElements.define('demo-ssr-hybrid-host', HybridHostEl);
+
+export const HYBRID_HASH = registryHash('demo-ssr-hybrid-host', '1.0.0-demo');
+export const HYBRID_MARKUP_ATTRIBUTES = markupAttributes(HYBRID_HASH);
+`,
+          'server/render.js': `import { render } from '@lit-labs/ssr';
+import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
+import { html } from 'lit';
+import { writeFileSync } from 'fs';
+import { HYBRID_MARKUP_ATTRIBUTES } from '../client/app.js';
+
+const hybridMarkup = await collectResult(render(html\`<demo-ssr-hybrid-host></demo-ssr-hybrid-host>\`));
+const oldMarkup = await collectResult(render(html\`<demo-ssr-old-host></demo-ssr-old-host>\`));
+const attributes = Object.entries(HYBRID_MARKUP_ATTRIBUTES).map(([name, value]) => name + '="' + value + '"').join(' ');
+const splicedHybridMarkup = hybridMarkup.replace('<demo-ssr-hybrid-host', '<demo-ssr-hybrid-host ' + attributes);
+console.log('rendered hybrid-mixin host:', splicedHybridMarkup.length, 'chars of declarative shadow DOM');
+console.log('rendered old-mixin host:', oldMarkup.length, 'chars of declarative shadow DOM');
+writeFileSync('response.html', splicedHybridMarkup + '\\\\n' + oldMarkup);
+`,
+          'client/hydrate.js': `import { registerScopedRegistry, hydrateScopedRegistries } from './core-scoped-elements.js';
+import { HYBRID_HASH } from './app.js';
+
+try {
+  registerScopedRegistry(HYBRID_HASH, customElements);
+  const result = hydrateScopedRegistries(document);
+  console.log('hydration claimed:', JSON.stringify(result.claimed));
+} catch (error) {
+  console.error('hydration failed:', error.message);
+}
+
+await customElements.whenDefined('demo-ssr-hybrid-host');
+const hybridHost = document.querySelector('demo-ssr-hybrid-host');
+console.log(
+  'hybrid-mixin host shadow content:',
+  hybridHost.shadowRoot ? JSON.stringify(hybridHost.shadowRoot.innerHTML.slice(0, 120)) : '(none)',
+);
+const oldHost = document.querySelector('demo-ssr-old-host');
+console.log(
+  'old-mixin host shadow content:',
+  oldHost.shadowRoot ? JSON.stringify(oldHost.shadowRoot.innerHTML.slice(0, 120)) : '(none, wiped or errored — see console)',
+);
+`,
+          'client/styles.css': canvasStyles,
+        },
+      };
+
       const contentTypeFor = name =>
         name.endsWith('.html')
           ? 'text/html'
@@ -1027,6 +1385,7 @@ console.log('hydrated: the button in the page is a', document.querySelector('lio
             names: visibleNames,
             entry: config.run.entry,
             hydrate: config.run.hydrate,
+            polyfill: config.run.polyfill,
           });
           harness.add('index.html');
           harness.add('boot.js');
@@ -1233,6 +1592,108 @@ console.log('hydrated: the button in the page is a', document.querySelector('lio
 
       applyMode('client');
 
+      // Sharing a project as a URL: the same scheme lit.dev/playground uses (base64url of
+      // `JSON.stringify([{name, content, hidden?}, ...])` in the `#project=` fragment - verified by
+      // decoding one of their playground links), so a link copied from here opens there-shaped
+      // tooling too, and the reverse: this page can open a `#project=` link written elsewhere.
+      // Unlike lit.dev's pure-client playground, a link from this page carries the harness files
+      // too (`index.html`, `boot.js`) when the mode runs one, so the shared project needs no
+      // regeneration - it is exactly what `project.config.files` already holds.
+      const toBase64Url = text => {
+        const bytes = new TextEncoder().encode(text);
+        let binary = '';
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      };
+      const fromBase64Url = encoded => {
+        const padded = encoded.replace(/-/g, '+').replace(/_/g, '/');
+        const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      };
+
+      const encodeProjectFiles = files =>
+        toBase64Url(
+          JSON.stringify(
+            Object.entries(files).map(([name, file]) => ({
+              name,
+              content: typeof file === 'string' ? file : file.content,
+              ...((typeof file === 'object' && file.hidden) ? { hidden: true } : {}),
+            })),
+          ),
+        );
+
+      const decodeProjectFiles = encoded => {
+        const entries = JSON.parse(fromBase64Url(encoded));
+        return Object.fromEntries(
+          entries.map(({ name, content, hidden }) => [
+            name,
+            { filename: name, contentType: contentTypeFor(name), content, ...(hidden ? { hidden: true } : {}) },
+          ]),
+        );
+      };
+
+      const shareLink = document.querySelector('#share-link');
+      const updateHash = () => {
+        history.replaceState(null, '', `#project=${encodeProjectFiles(project.config.files)}`);
+      };
+      shareLink.addEventListener('click', async () => {
+        updateHash();
+        try {
+          await navigator.clipboard.writeText(location.href);
+          shareLink.dataset.copied = 'true';
+          setTimeout(() => delete shareLink.dataset.copied, 1600);
+        } catch {
+          // Clipboard permission denied or unavailable: the hash is in the address bar regardless.
+        }
+      });
+
+      const projectHashMatch = location.hash.match(/^#project=(.+)$/);
+      if (projectHashMatch) {
+        for (const tab of modeTabs.querySelectorAll('[role="tab"]')) tab.setAttribute('aria-selected', 'false');
+        const sharedTab = document.createElement('button');
+        sharedTab.type = 'button';
+        sharedTab.setAttribute('role', 'tab');
+        sharedTab.setAttribute('aria-selected', 'true');
+        sharedTab.dataset.mode = 'shared';
+        sharedTab.textContent = 'shared (from URL)';
+        modeTabs.prepend(sharedTab);
+        mode = 'shared';
+        let files;
+        try {
+          files = decodeProjectFiles(projectHashMatch[1]);
+        } catch (error) {
+          status.textContent = `Could not read #project= from the URL: ${error.message}`;
+          status.dataset.state = 'error';
+          files = null;
+        }
+        if (files) {
+          loadAssets().then(({ importMapPerPackage, packageMains, host }) => {
+            const fullImportMap = host.buildFenceImportMap(
+              { importMapPerPackage, packageMains },
+              new URL(base, location.href).href.replace(/\/$/, ''),
+              new URL('./shims', engineUrl).href,
+            );
+            visibleNames = Object.keys(files).filter(name => !files[name].hidden);
+            project.config = { importMap: fullImportMap, files };
+            const runs = 'index.html' in files && 'boot.js' in files;
+            preview.htmlFile = files['index.html'] ? 'index.html' : visibleNames.find(name => name.endsWith('.html')) || visibleNames[0];
+            nodePanes.hidden = !runs;
+            fileTree = renderTree(
+              fileTree,
+              Object.fromEntries(Object.entries(files).filter(([name]) => !files[name].hidden)),
+            );
+            openFiles = visibleNames;
+            activeFile = visibleNames[0] ?? null;
+            if (activeFile) editor.filename = activeFile;
+            renderOpenFiles();
+            status.textContent = runs ? 'Running the shared project…' : 'Shared project loaded from the URL.';
+            status.dataset.state = runs ? 'running' : 'ok';
+            busy.hidden = !runs;
+          });
+        }
+      }
+
       // The header keeps the portal's own wordmark — "lıon uı" — so nothing here replaces it. An earlier version swapped
       // in an exported badge (a black plate with the word inside), and the block that drew a dot on the dotless ı at
       // runtime went with it; both are gone, and the only change left is the accent half's colour, in the stylesheet.
@@ -1402,6 +1863,26 @@ console.log('hydrated: the button in the page is a', document.querySelector('lio
       }
       #modes [role='tab'][aria-selected='true'] .mode-hint { color: var(--pg-muted); }
       #modes [role='tab']:active { background: var(--pg-selected); }
+
+      /* --- the share link: a quiet button beside the mode tabs ------------------------------------------------ */
+      .share-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: var(--pg-r);
+        background: transparent;
+        color: var(--pg-muted);
+        font: 500 13px/30px var(--pg-ui);
+        cursor: pointer;
+        transition: color var(--pg-fast), background-color var(--pg-fast);
+      }
+      .share-link:hover { color: var(--pg-fg); background: var(--pg-hover); }
+      .share-link .material-symbols-outlined { font-size: 18px; }
+      .share-link[data-copied] { color: var(--pg-ok); }
+      .share-link[data-copied] span:last-child::after { content: ' — copied!'; }
 
       /* --- the app grid: the rail, and one column of sections beside it ---------------------------------------- */
       .playground.playground-app {
