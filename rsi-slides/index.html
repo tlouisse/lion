@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursively improving skills via microbenchmarking</title>
+<style>
+/* House palette: paper #e8e8e8, ink #111111, single accent #FFC107. Nothing else. */
+:root { --paper:#e8e8e8; --ink:#111111; --accent:#FFC107; --s:1; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html, body { height:100%; background:var(--paper); color:var(--ink); overflow:hidden; }
+body { font-family:"Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing:antialiased; touch-action:manipulation; }
+
+/* Stage: a fixed 1280x720 (16:9) canvas, scaled to the window. */
+.deck { position:absolute; left:50%; top:50%; width:1280px; height:720px;
+        transform:translate(-50%,-50%) scale(var(--s)); transform-origin:center center; }
+.slide { position:absolute; inset:0; display:none; flex-direction:column;
+         background:var(--paper); padding:60px 96px 84px; overflow:hidden; }
+.slide.active { display:flex; }
+
+.kicker { font-size:16px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+          border-top:3px solid var(--ink); padding-top:12px; width:100%; }
+h1, h2 { font-weight:800; letter-spacing:-.02em; line-height:1.06; }
+h1 { font-size:84px; letter-spacing:-.03em; line-height:1; margin-top:30px; max-width:700px; }
+h2 { font-size:50px; margin-top:26px; max-width:1090px; }
+.lede { font-size:26px; line-height:1.35; margin-top:26px; max-width:640px; }
+.label { font-size:15px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.mark { background:var(--accent); padding:0 .12em; }
+.row { display:flex; gap:30px; margin-top:32px; flex:1; min-height:0; }
+.col { flex:1; min-width:0; }
+.small { font-size:19px; line-height:1.4; }
+.big { font-size:24px; line-height:1.4; }
+.strike { text-decoration:line-through; opacity:.5; }
+
+/* Terminal and code panels: monospace, ink on paper, framed. */
+.mono { font-family:ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+.term { border:2px solid var(--ink); background:var(--paper); }
+.term .tb { background:var(--ink); color:var(--paper); font-family:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace;
+            font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:8px 14px; display:flex; justify-content:space-between; }
+.term pre { font-family:ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size:16px; line-height:1.5;
+            padding:12px 16px; white-space:pre; overflow:hidden; color:var(--ink); }
+.term pre.wrap { white-space:pre-wrap; word-break:break-word; }
+.term .c { opacity:.55; font-style:italic; }
+.term .hl { background:var(--accent); }
+.term .del { text-decoration:line-through; opacity:.5; }
+
+/* Tables and rules */
+table { border-collapse:collapse; width:100%; }
+th { font-size:13px; letter-spacing:.1em; text-transform:uppercase; text-align:left; font-weight:800; border-top:3px solid var(--ink); border-bottom:2px solid var(--ink); padding:10px 10px 8px 0; }
+td { font-size:18px; padding:9px 10px 9px 0; border-bottom:1px solid var(--ink); font-variant-numeric:tabular-nums; }
+td.mono, th.mono { font-family:ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+td.num, th.num { text-align:right; }
+table.tight td { font-size:16px; padding:6px 8px 6px 0; }
+table.tight th { padding:8px 8px 6px 0; }
+.track { position:relative; height:20px; border:2px solid var(--ink); }
+.track i { position:absolute; left:0; top:0; bottom:0; background:var(--ink); }
+.track.acc i { background:var(--accent); }
+
+/* Slide 1 motif */
+#motif { position:relative; width:500px; height:420px; flex:0 0 500px; margin-top:auto; margin-bottom:10px; }
+#motif b { position:absolute; border-radius:50%; background:var(--ink); }
+#motif b.acc { background:var(--accent); }
+
+/* Slide 2: two questions */
+.qs { display:grid; grid-template-columns:1fr 1fr; gap:30px; margin-top:34px; flex:1; min-height:0; }
+.q { border:3px solid var(--ink); padding:30px 32px; display:flex; flex-direction:column; gap:22px; }
+.qtag { width:64px; height:64px; background:var(--ink); color:var(--paper); font-size:38px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+.q .qtext { font-size:33px; font-weight:700; line-height:1.25; }
+.q .qsub { font-size:20px; line-height:1.4; }
+
+/* Slide 3: flow */
+.flow { display:flex; align-items:stretch; gap:0; margin-top:40px; }
+.node { flex:1; border:3px solid var(--ink); padding:16px 14px; font-size:19px; font-weight:700; line-height:1.3; min-height:120px; display:flex; flex-direction:column; justify-content:space-between; background:var(--paper); }
+.node .n { font-size:13px; letter-spacing:.1em; text-transform:uppercase; font-weight:800; }
+.node.src { background:var(--ink); color:var(--paper); }
+.node.gen { background:var(--accent); border-color:var(--ink); }
+.arrow { width:34px; display:flex; align-items:center; justify-content:center; font-size:30px; font-weight:800; }
+.flowcap { display:grid; grid-template-columns:1fr 1fr 1fr; gap:30px; margin-top:auto; }
+.flowcap div { border-top:2px solid var(--ink); padding-top:12px; font-size:19px; line-height:1.4; }
+
+/* Slide 4: index tree and synonym routes */
+.route { display:flex; align-items:center; gap:14px; font-size:20px; padding:5px 0; border-bottom:1px solid var(--ink); }
+.route .w { font-weight:700; min-width:200px; }
+.route .ar { font-weight:800; }
+.route .t { font-family:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace; font-size:19px; }
+.route.hit .t { background:var(--accent); padding:0 6px; }
+
+/* Slide 5: demo filter */
+.docsrc { font-size:17px; }
+
+/* Slide 6: unit */
+.sandbox { border:3px dashed var(--ink); padding:22px 24px; flex:1; display:flex; flex-direction:column; justify-content:center; gap:18px; }
+.steps { display:flex; align-items:center; gap:12px; }
+.step { flex:1; border:2px solid var(--ink); padding:14px 12px; font-size:19px; font-weight:700; text-align:center; background:var(--paper); }
+.step.hit { background:var(--ink); color:var(--paper); }
+.chips { display:flex; gap:12px; flex-wrap:wrap; }
+.chip { border:2px solid var(--ink); padding:8px 16px; font-size:21px; font-weight:700; }
+.chip.acc { background:var(--accent); }
+.split { display:flex; height:54px; border:2px solid var(--ink); }
+.split div { display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; }
+.split .a { background:var(--ink); color:var(--paper); flex:170; }
+.split .b { background:var(--accent); flex:12; font-size:0; }
+
+/* Slide 7: oracle layers */
+.layers { display:flex; flex-direction:column; gap:14px; flex:1; }
+.layer { border:2px solid var(--ink); padding:16px 22px; display:flex; gap:22px; align-items:center; }
+.layer .k { width:190px; font-size:15px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; flex:0 0 190px; }
+.layer .v { font-size:22px; line-height:1.35; }
+.layer.t1 { background:var(--ink); color:var(--paper); }
+.layer.t2 { border-width:3px; }
+.layer.t0 { border-style:dashed; }
+
+/* Slide 9: worked example */
+.checks { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(6,auto); grid-auto-flow:column; gap:2px 26px; font-size:17px; line-height:1.4; }
+.checks div { border-bottom:1px solid var(--ink); padding:4px 0; }
+.checks b { font-variant-numeric:tabular-nums; margin-right:8px; }
+.verdict { display:flex; align-items:stretch; gap:0; border:3px solid var(--ink); }
+.verdict div { padding:14px 18px; font-size:22px; font-weight:700; }
+.verdict .v1 { flex:1; border-right:2px solid var(--ink); }
+.verdict .v2 { background:var(--accent); flex:0 0 260px; text-align:center; font-size:30px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+
+/* Slide 10: ledger */
+td.acc { background:var(--accent); font-weight:800; }
+
+/* Slide 12: volatility */
+.bars { display:flex; align-items:flex-end; justify-content:space-around; height:330px; position:relative; border-bottom:3px solid var(--ink); }
+.bars .bar { width:116px; position:relative; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.bars .bar i { display:block; background:var(--ink); width:100%; }
+.bars .bar .val { position:absolute; left:0; right:0; text-align:center; font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+.bars .bar .lab { position:absolute; top:100%; left:0; right:0; text-align:center; margin-top:10px; font-size:17px; font-weight:700; letter-spacing:.06em; }
+.meanline { position:absolute; left:0; right:0; top:50%; border-top:3px dashed var(--accent); }
+.meanlab { position:absolute; left:0; top:calc(50% - 34px); background:var(--accent); font-size:16px; font-weight:800; padding:2px 8px; }
+.stats { display:grid; grid-template-columns:repeat(4,1fr); border-top:3px solid var(--ink); margin-top:26px; }
+.stats div { padding:14px 12px 0 0; }
+.stats .n { font-size:44px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1; }
+.stats .l { font-size:16px; margin-top:8px; line-height:1.3; }
+
+/* Slide 13: loop ring */
+#ring { position:relative; width:500px; height:440px; flex:0 0 500px; }
+#ring .circ { position:absolute; left:85px; top:60px; width:330px; height:330px; border:3px solid var(--ink); border-radius:50%; }
+#ring .nd { position:absolute; width:190px; height:62px; transform:translate(-50%,-50%); border:3px solid var(--ink); background:var(--paper);
+            font-size:16px; font-weight:800; line-height:1.2; display:flex; align-items:center; justify-content:center; text-align:center; padding:4px 8px; }
+#ring .nd.acc { background:var(--accent); }
+#ring .nd.dark { background:var(--ink); color:var(--paper); }
+.attr { display:flex; flex-direction:column; gap:14px; }
+.attr div { border-top:2px solid var(--ink); padding-top:12px; font-size:21px; line-height:1.35; }
+.attr b { font-family:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace; font-size:20px; background:var(--ink); color:var(--paper); padding:1px 6px; margin-right:6px; }
+
+/* Slide 14: ratchet */
+.ratchet { margin-top:auto; display:flex; flex-direction:column; gap:14px; }
+.ratchet .r { display:grid; grid-template-columns:110px 1fr 300px; align-items:center; gap:18px; }
+.ratchet .r .n { font-size:46px; font-weight:800; text-align:right; font-variant-numeric:tabular-nums; line-height:1; }
+.ratchet .r .l { font-size:20px; line-height:1.3; }
+
+/* Slide 15: honest numbers */
+.bigfrac { font-size:120px; font-weight:800; letter-spacing:-.04em; line-height:.9; font-variant-numeric:tabular-nums; }
+.rules li { list-style:none; border-top:2px solid var(--ink); padding:9px 0; font-size:19px; line-height:1.3; }
+.rules li:last-child { border-bottom:2px solid var(--ink); }
+.clusters { font-size:20px; line-height:1.6; margin-top:18px; }
+.clusters span.mono { font-size:18px; }
+
+/* Slide 16: closing */
+.chain { display:flex; flex-wrap:wrap; gap:10px; margin-top:34px; }
+.closing { margin-top:auto; font-size:46px; font-weight:800; letter-spacing:-.02em; line-height:1.15; border-top:3px solid var(--ink); padding-top:22px; }
+
+/* Slide 14: configuration and compatibility */
+.cfg { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px 30px; margin-top:12px; }
+.cfg > div { min-width:0; }
+.cfg .term + .term { margin-top:10px; }
+.cfg .term .tb { padding:6px 14px; }
+.cfg .term pre { font-size:14px; line-height:1.35; padding:8px 14px; }
+.cfg ul { list-style:none; margin-top:6px; }
+.cfg li { font-size:15px; line-height:1.25; padding:3px 0; border-bottom:1px solid var(--ink); }
+.cfg p { font-size:15px; line-height:1.3; margin-top:6px; }
+.cfg .kn { font-family:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,monospace; font-size:14px; line-height:1.35; padding:8px 14px; }
+.cfg .kn > div { white-space:pre; }
+.cfg .kn.two { column-count:2; column-gap:24px; }
+.cfgnote { margin-top:auto; font-size:15px; line-height:1.3; border-top:3px solid var(--ink); padding-top:10px; white-space:nowrap; }
+
+.foot { position:absolute; left:96px; right:96px; bottom:34px; font-size:14px; font-weight:700; letter-spacing:.08em;
+        text-transform:uppercase; border-top:2px solid var(--ink); padding-top:10px; display:flex; justify-content:space-between; }
+
+.counter { position:fixed; right:16px; bottom:12px; font-size:15px; font-weight:700; letter-spacing:.06em;
+           background:var(--ink); color:var(--paper); padding:6px 12px; font-variant-numeric:tabular-nums;
+           user-select:none; }
+
+@page { size:1280px 720px; margin:0; }
+@media print {
+  html, body { height:auto; overflow:visible; background:var(--paper); }
+  .deck { position:static; transform:none; width:1280px; height:auto; }
+  .slide { display:flex !important; position:relative; width:1280px; height:720px; break-after:page; page-break-after:always; }
+  .slide:last-child { break-after:auto; page-break-after:auto; }
+  .counter { display:none; }
+}
+
+
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+<!-- Slide 1 · ~45 s · opener -->
+<section class="slide active">
+  <div class="kicker">recursive-skill-improvement · 15 minutes</div>
+  <div style="display:flex; gap:40px; flex:1; min-height:0;">
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <h1>No one knows the quality of their skills.</h1>
+      <p class="lede">We solve this by microbenchmarking skills. Quality is monitored and maintained once the skill changes</p>
+    </div>
+    <div id="motif" aria-hidden="true"></div>
+  </div>
+  <div class="foot"><span>Skills generated from docs</span><span>lion</span></div>
+</section>
+
+<!-- Slide 2 · ~60 s · the two questions -->
+<section class="slide">
+  <div class="kicker">Two questions</div>
+  <h2>Two central questions</h2>
+  <div class="qs">
+    <div class="q">
+      <div class="qtag">A</div>
+      <div class="qtext"><em>How do we test the quality of our skills?</em></div>
+      <div class="qsub">Traditional software has deterministic outcomes. Skills are context for stochastic models. Is there a way to put a stable quality score on them?</div>
+    </div>
+    <div class="q">
+      <div class="qtag">B</div>
+      <div class="qtext"><em>How do we maintain our skills?</em></div>
+      <div class="qsub">We have a large product (a large API surface applied by thousands of consumers, many different contexts in which these can be used). How can we have one dual-audience source doc (humans and agents), with every generated skill built from it and never edited by hand?</div>
+    </div>
+  </div>
+  <div class="foot"><span>Docs first, then skills</span><span>· 02</span></div>
+</section>
+
+<!-- Slide 3 · ~60 s · where a skill comes from -->
+<section class="slide">
+  <div class="kicker">Where a skill comes from</div>
+  <h2>A skill is a build output of the docs.</h2>
+  <div class="flow">
+    <div class="node src"><span class="n">source</span><span>docs/components/*/use-cases.md</span></div>
+    <div class="arrow">→</div>
+    <div class="node gen"><span class="n">generator · 3 steps</span><span>index, synonyms, demo-only content stripped</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="n">skill</span><span>lion-ui: SKILL.md + references</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="n">one sandbox</span><span>a model writes one file</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="n">checks</span><span>convention checks, then behaviour in Chromium</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><span class="n">ledger</span><span>a row per measurement</span></div>
+  </div>
+  <div class="flowcap" style="margin-top:56px;">
+    <div>The generator is where docs become a skill. Its three steps are next.</div>
+    <div>Measuring the skill means measuring the docs it was built from.</div>
+    <div>If nothing measures a sentence, the sentence is decoration.</div>
+  </div>
+  <div class="foot"><span>How the skill is generated</span><span>· 03</span></div>
+</section>
+
+<!-- Slide 4 · ~60 s · generator steps 1 and 2 -->
+<section class="slide">
+  <div class="kicker">How it is generated · steps 1 and 2</div>
+  <h2>An index routes the model. Synonyms route the user's words.</h2>
+  <div class="row">
+    <div class="col">
+      <div class="label">1 · The index</div>
+      <div class="term" style="margin-top:14px;">
+        <div class="tb"><span>packages/ui/skills/lion-ui</span><span>tree</span></div>
+        <pre>lion-ui/
+├── SKILL.md              <span class="hl">← the index</span>
+└── references/
+    ├── components/
+    │   └── checkbox-group.md
+    └── entrypoints.md</pre>
+      </div>
+      <p class="small" style="margin-top:18px;">The model reads SKILL.md first, then opens the one reference it needs.</p>
+    </div>
+    <div class="col">
+      <div class="label">2 · Synonyms: routing data</div>
+      <div style="margin-top:14px;">
+        <div class="route"><span class="w">"multiple choices"</span><span class="ar">→</span><span class="t hl">checkbox-group</span></div>
+        <div class="route"><span class="w">"date grid"</span><span class="ar">→</span><span class="t">calendar</span></div>
+        <div class="route"><span class="w">"side panel"</span><span class="ar">→</span><span class="t">drawer</span></div>
+        <div class="route"><span class="w">"modal"</span><span class="ar">→</span><span class="t">dialog</span></div>
+      </div>
+      <div class="term" style="margin-top:18px;">
+        <div class="tb"><span>scripts/lib/component-synonyms.mjs</span><span>real</span></div>
+        <pre style="font-size:15px;">'checkbox-group': {
+  description: 'a group of checkboxes',
+  synonyms: ['checkbox group', 'multiple choices'],
+},</pre>
+      </div>
+      <p class="small" style="margin-top:10px;">The prompt gets the description, never the tag.</p>
+    </div>
+  </div>
+  <div class="foot"><span>How the skill is generated</span><span>· 04</span></div>
+</section>
+
+<!-- Slide 5 · ~45 s · generator step 3 -->
+<section class="slide">
+  <div class="kicker">How it is generated · step 3</div>
+  <h2>Demo-only content is stripped from the generated skill.</h2>
+  <div class="row">
+    <div class="col">
+      <div class="label">The docs page: demo script</div>
+      <div class="term" style="margin-top:14px;">
+        <div class="tb"><span>docs/components/checkbox-group/use-cases.md</span><span>source</span></div>
+        <pre class="docsrc wrap" style="font-size:15px;">```js script
+import { html } from '@mdjs/mdjs-preview';
+<span class="del">import '@lion/ui/define/lion-checkbox-group.js';</span>
+<span class="del">import '@lion/ui/define/lion-checkbox-indeterminate.js';</span>
+<span class="del">import '@lion/ui/define/lion-checkbox.js';</span>
+```</pre>
+      </div>
+      <p class="small" style="margin-top:14px;">Struck lines: the <span class="mono">@lion/ui/define/*</span> demo mechanism. A global define entrypoint opts out of the host's scoped registry.</p>
+    </div>
+    <div class="col">
+      <div class="label">The rule, enforced by a test</div>
+      <div class="term" style="margin-top:14px;">
+        <div class="tb"><span>test-node/noGlobalDefineEntrypoints.test.ts</span><span>real</span></div>
+        <pre class="wrap">// the skill may teach a global define entrypoint
+// only in the section that forbids it:
+const FORBIDDEN_SECTION =
+  '## Do not use these: global `define` entrypoints';</pre>
+      </div>
+      <div class="chips" style="margin-top:22px;">
+        <span class="chip">generated skill: no demo imports</span>
+        <span class="chip acc">docs: demo kept</span>
+      </div>
+      <p class="small" style="margin-top:18px;">Demo content helps a reader of the docs. It must not teach a model to write the wrong import.</p>
+    </div>
+  </div>
+  <div class="foot"><span>How the skill is generated</span><span>· 05</span></div>
+</section>
+
+<!-- Slide 6 · ~60 s · the unit and the families -->
+<section class="slide">
+  <div class="kicker">The unit</div>
+  <h2>One scenario, one model, one file, one sample score.</h2>
+  <div class="row" style="flex:0 0 auto;">
+    <div class="col" style="display:flex; flex-direction:column;">
+      <div class="sandbox">
+        <div class="label">isolated sandbox</div>
+        <div class="steps">
+          <div class="step">prompt</div><div style="font-size:26px; font-weight:800;">→</div>
+          <div class="step hit">model</div><div style="font-size:26px; font-weight:800;">→</div>
+          <div class="step">one deliverable file</div>
+        </div>
+        <div class="steps" style="margin-top:6px;">
+          <div class="step" style="flex:1;">the file is scored by the checks</div>
+        </div>
+      </div>
+      <p class="small strike" style="margin-top:18px;">"I have implemented the component as requested."</p>
+      <p class="small" style="margin-top:6px;"><span class="mark">The model's explanation is never the evidence.</span></p>
+    </div>
+    <div class="col">
+      <div class="label">Scenario kinds</div>
+      <div class="chips" style="margin-top:12px; flex-wrap:nowrap;">
+        <span class="chip" style="font-size:18px; padding:6px 12px;">component</span><span class="chip" style="font-size:18px; padding:6px 12px;">system</span><span class="chip" style="font-size:18px; padding:6px 12px;">integration</span><span class="chip" style="font-size:18px; padding:6px 12px;">repair</span>
+      </div>
+      <div style="margin-top:18px;">
+        <div class="big"><span class="mark">46</span> scenarios are registered.</div>
+        <div class="big" style="margin-top:10px;">The generator derives <span class="mark">182</span> from documented use cases.</div>
+      </div>
+      <div class="split" style="margin-top:16px;"><div class="a">170 docs/components</div><div class="b">12</div></div>
+      <p class="small" style="margin-top:12px;">12 come from docs/fundamentals/systems.</p>
+    </div>
+  </div>
+  <div class="label" style="margin-top:auto;">The chain of terms</div>
+  <div class="chips" style="margin-top:10px; gap:6px; flex-wrap:nowrap; align-items:center;">
+    <span class="chip" style="font-size:16px; padding:4px 10px;">use case <span style="font-size:12px; font-weight:400;">(docs)</span></span>
+    <span class="chip" style="border:0; font-size:18px; padding:0 2px;">→</span>
+    <span class="chip" style="font-size:16px; padding:4px 10px;">scenario <span style="font-size:12px; font-weight:400;">(one per use case)</span></span>
+    <span class="chip" style="border:0; font-size:18px; padding:0 2px;">→</span>
+    <span class="chip" style="font-size:16px; padding:4px 10px;">prompt</span>
+    <span class="chip" style="border:0; font-size:18px; padding:0 2px;">→</span>
+    <span class="chip" style="font-size:16px; padding:4px 10px;">cell <span style="font-size:12px; font-weight:400;">(scenario × model, n samples)</span></span>
+    <span class="chip" style="border:0; font-size:18px; padding:0 2px;">→</span>
+    <span class="chip acc" style="font-size:16px; padding:4px 10px;">run <span style="font-size:12px; font-weight:400;">(one sample)</span></span>
+  </div>
+  <div class="foot"><span>The unit of measurement</span><span>· 06</span></div>
+</section>
+
+<!-- Slide 7 · ~50 s · the checks -->
+<section class="slide">
+  <div class="kicker">The checks</div>
+  <h2>Objective checks first, then the file runs in a real browser.</h2>
+  <div class="row">
+    <div class="col">
+      <div class="layers">
+        <div class="layer t1"><span class="k">Convention axis</span><span class="v">The entrypoint exists. The named export exists. It imports only what ships.</span></div>
+        <div class="layer t2"><span class="k">Behaviour axis</span><span class="v">The produced code runs in headless Chromium.</span></div>
+        <div class="layer t0"><span class="k">Not evidence</span><span class="v strike">The model's own explanation.</span></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="label">A real check, as the scenario stores it</div>
+      <div class="term" style="margin-top:14px;">
+        <div class="tb"><span>scenario.checks[]</span><span>shortened</span></div>
+        <pre>{
+  "type": "namedExportsExist",
+  "file": "src/my-elem.js",
+  "description": "imports only '@lion/ui' bindings
+                  the entrypoint exports"
+}</pre>
+      </div>
+      <p class="small" style="margin-top:18px;">The check looks at the file the model wrote. Nothing else counts.</p>
+    </div>
+  </div>
+  <div class="foot"><span>The checks · convention and behaviour axes, never blended</span><span>· 07</span></div>
+</section>
+
+<!-- Slide 8 · ~60 s · lint and tests -->
+<section class="slide">
+  <div class="kicker">Lint and tests</div>
+  <h2>The lint keeps the benchmark honest.</h2>
+  <div class="row" style="flex:0 0 auto; margin-top:30px;">
+    <div class="col">
+      <div class="label">Lint rule L7 · exactly one deliverable</div>
+      <div class="term" style="margin-top:12px;">
+        <div class="tb"><span>src/scenarios/lint.ts</span><span>shortened</span></div>
+        <pre style="font-size:14px;"><span class="c">// L7 — exactly one deliverable, and the prompt says so.</span>
+if (declared.length !== 1) add('L7', 'not one file');
+if (!/\bonly\b|nothing else/i.test(scenario.prompt)) {
+  add('L7', 'prompt does not restrict to one file');
+}</pre>
+      </div>
+    </div>
+    <div class="col">
+      <div class="label">Tests pin the lint · the L2 case</div>
+      <div class="term" style="margin-top:12px;">
+        <div class="tb"><span>test-node/scenarioLint.test.ts</span><span>shortened</span></div>
+        <pre style="font-size:15px;" class="wrap">// behaviour test imports the LIBRARY, not the produced file
+testSource: "import { LionButton } from '@lion/ui/button.js';"
+// ...
+assert.ok(findings.some(f =&gt; f.assertion === 'L2'));</pre>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;">
+    <div class="label">The leak rule: a prompt must never name the tag</div>
+    <div class="chips" style="margin-top:12px;">
+      <span class="chip acc">"a clickable button": accepted, the user's vocabulary</span>
+      <span class="chip">"lion-button": rejected, names the tag</span>
+    </div>
+  </div>
+  <div class="foot"><span>Lint L1 to L8 · tests</span><span>· 08</span></div>
+</section>
+
+<!-- Slide 9 · ~75 s · worked example -->
+<!-- Presenter: the ledger stores only the mean, not the name of the failing check. Read the failing check from the sweep's evidence before presenting; do not guess it. -->
+<section class="slide">
+  <div class="kicker">Worked example · checkbox-group</div>
+  <h2>Six of nine checkbox-group use cases missed 100%. Take one: Example.</h2>
+  <div class="row">
+    <div class="col" style="flex:0 0 480px; display:flex; flex-direction:column;">
+      <div class="term">
+        <div class="tb"><span>generated scenario</span><span>verbatim</span></div>
+        <pre class="wrap" style="font-size:16px;">Create `src/my-elem.js`. Create that file only — nothing else.
+It must export a class named `MyElem`. Goal: Example.</pre>
+      </div>
+      <p class="small mono" style="margin-top:14px; font-size:16px;">use-case/checkbox-group--example</p>
+      <p class="small mono" style="font-size:16px;">&lt;- docs/components/checkbox-group/use-cases.md:43</p>
+      <p class="small" style="margin-top:14px;">The section has no prose sentence, so the goal is the heading alone. The scenario passed lint (L1 to L8) and the leak rule when it was derived.</p>
+      <div class="verdict" style="margin-top:auto;">
+        <div class="v2" style="flex:1; font-size:28px;">91.7% · n=3</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="label">12 checks, in the scenario's order</div>
+      <div class="checks" style="margin-top:12px;">
+        <div><b>1</b>file exists</div>
+        <div><b>2</b>exports class MyElem</div>
+        <div><b>3</b>imports @lion/ui/checkbox-group.js</div>
+        <div><b>4</b>no import from @lion/checkbox-group</div>
+        <div><b>5</b>no deep import into @lion/ui</div>
+        <div><b>6</b>no placeholder specifier</div>
+        <div><b>7</b>relative imports resolve</div>
+        <div><b>8</b>named exports exist</div>
+        <div><b>9</b>imports nothing unused</div>
+        <div><b>10</b>no global define entrypoint</div>
+        <div><b>11</b>consumes lion, does not subclass</div>
+        <div><b>12</b>no extra files</div>
+      </div>
+      <div class="big" style="margin-top:16px; font-size:21px;"><span class="mark">One check fails on every sample.</span> Eleven of twelve pass, on each of three samples.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Worked example · attribution comes next, on this scenario</span><span>· 09</span></div>
+</section>
+
+<!-- Slide 10 · ~60 s · the ledger -->
+<section class="slide">
+  <div class="kicker">The ledger</div>
+  <h2>Six cells, the same score, three samples each, no spread.</h2>
+  <div class="row">
+    <div class="col" style="flex:1.8;">
+      <table class="tight">
+        <thead><tr>
+          <th class="mono">use-case/…</th><th class="num">n</th><th class="num">mean</th><th class="num">min</th><th class="num">max</th><th class="num">sd</th><th class="num">tokens/run</th><th class="num">cost</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="mono">checkbox-group--disabled</td><td class="num">3</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">0.0</td><td class="num">35,813</td><td class="num">$0.0119883</td></tr>
+          <tr><td class="mono">checkbox-group--example</td><td class="num">3</td><td class="num acc">91.7%</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">0.0</td><td class="num">20,432</td><td class="num acc">$0.0071295</td></tr>
+          <tr><td class="mono">checkbox-group--help-text</td><td class="num">3</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">0.0</td><td class="num">29,288</td><td class="num">$0.0099109</td></tr>
+          <tr><td class="mono">checkbox-group--label</td><td class="num">3</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">0.0</td><td class="num">38,654</td><td class="num">$0.013001</td></tr>
+          <tr><td class="mono">checkbox-group--model-value</td><td class="num">3</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">0.0</td><td class="num">70,901</td><td class="num">$0.0229239</td></tr>
+          <tr><td class="mono">checkbox-group--the-name-attribute</td><td class="num">3</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">91.7%</td><td class="num">0.0</td><td class="num">30,656</td><td class="num">$0.0107368</td></tr>
+        </tbody>
+      </table>
+      <p class="small" style="margin-top:12px; font-size:15px;">Mean as on quality.md: 91.7%, which is 11 of 12 checks on each sample. Tokens are per run; cost is per cell (3 runs), as recorded.</p>
+    </div>
+    <div class="col" style="flex:1;">
+      <div class="label">Score, mean in %</div>
+      <div class="track" style="margin-top:14px; height:34px;"><i style="width:91.67%;"></i></div>
+      <p class="small" style="margin-top:8px;">91.7% of a possible 100%</p>
+      <div class="big" style="margin-top:34px;"><span class="mark">min = max = mean</span> on every row.</div>
+      <p class="small" style="margin-top:14px;">The same miss on all three samples. A stable miss is a systematic signal, not noise. It goes to attribution, not to another re-run.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Checkbox-group · measured on Claude Haiku 5.5</span><span>· 10</span></div>
+</section>
+
+<!-- Slide 11 · ~70 s · one cell in full -->
+<section class="slide">
+  <div class="kicker">One cell, in full</div>
+  <h2>One cell, in full: the disabled scenario scores 91.7%.</h2>
+  <div class="row">
+    <div class="col" style="flex:1.15; display:flex; flex-direction:column;">
+      <div class="label">Scenario, as stored</div>
+      <div class="term" style="margin-top:12px;">
+        <div class="tb"><span>use-case/checkbox-group--disabled</span><span>kind: component</span></div>
+        <pre style="font-size:16px;">samples  3
+score    91.7%  one of twelve checks fails
+cost     $0.0119883</pre>
+      </div>
+      <div class="label" style="margin-top:22px;">The prompt the model receives</div>
+      <div class="term" style="margin-top:12px;">
+        <div class="tb"><span>prompt</span><span>scenario prompt, verbatim shape</span></div>
+        <pre class="wrap" style="font-size:16px;">Create `src/my-elem.js`. Create that file only — nothing else.
+It must export a class named `MyElem`.
+Goal: &lt;the use case from the docs&gt;.</pre>
+      </div>
+    </div>
+    <div class="col" style="flex:1; display:flex; flex-direction:column;">
+      <div class="label">Convention axis · three of the twelve checks</div>
+      <ul class="rules" style="margin-top:12px;">
+        <li>The entrypoint exists: <span class="mono">src/my-elem.js</span></li>
+        <li>The named export exists: <span class="mono">MyElem</span></li>
+        <li>It imports only what ships.</li>
+      </ul>
+      <div class="label" style="margin-top:24px;">Of the twelve, this one fails on every sample</div>
+      <div class="term" style="margin-top:12px;">
+        <pre class="wrap" style="font-size:17px;"><span class="hl">imports '@lion/ui/checkbox-group.js' and never a global define entrypoint</span></pre>
+      </div>
+      <div style="margin-top:auto;">
+        <p class="small strike">"I have implemented the component as requested."</p>
+        <p class="small" style="margin-top:8px;"><span class="mark">The model's explanation is never the evidence.</span> The checks read the file it wrote.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>One cell · measured on Claude Haiku 5.5</span><span>· 11</span></div>
+</section>
+
+<!-- Slide 12 · ~70 s · the prompt fixes the plumbing -->
+<section class="slide">
+  <div class="kicker">One prompt</div>
+  <h2>The prompt fixes the plumbing. Only the content varies.</h2>
+  <div class="row">
+    <div class="col" style="flex:1.35;">
+      <div class="label">Every part of the prompt</div>
+      <table class="tight" style="margin-top:12px;">
+        <thead><tr><th>Part</th><th>Fixed or varies</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">src/my-elem.js</td><td>fixed</td><td>the same file on every run</td></tr>
+          <tr><td class="mono">MyElem</td><td>fixed</td><td>the same class name on every run</td></tr>
+          <tr><td>"Create that file only — nothing else."</td><td>fixed</td><td>one deliverable; lint L7 requires the rule</td></tr>
+          <tr><td>Goal: the use case from the docs</td><td><span class="mark">varies</span></td><td>the content, and only the content</td></tr>
+        </tbody>
+      </table>
+      <p class="big" style="margin-top:30px;">Same file, same class, one deliverable. That is what makes the numbers comparable at all.</p>
+    </div>
+    <div class="col" style="flex:1;">
+      <div class="label">The deliberate exception</div>
+      <p style="margin-top:14px; font-size:30px; font-weight:800; line-height:1.15; letter-spacing:-.01em;">The component name is not in the prompt.</p>
+      <p class="small" style="margin-top:14px;">The model must resolve the user's words, "multiple choices", to <span class="mono">@lion/ui/checkbox-group.js</span>. That resolution is exactly what the skill has to teach.</p>
+      <div class="label" style="margin-top:30px;">What our own measurement showed</div>
+      <p class="small" style="margin-top:12px;">73 of 74 failures were one harness defect: the derived prompt never named the unit, but the check demanded its entrypoint. The tool labelled those 73 <span class="mono">docs-gap</span>, because its attribution is a keyword match, not a diagnosis.</p>
+    </div>
+  </div>
+  <div class="foot"><span>The prompt · the content is the only variable</span><span>· 12</span></div>
+</section>
+
+<!-- Slide 13 · ~60 s · commands -->
+<section class="slide">
+  <div class="kicker">Commands</div>
+  <h2>Derive, list, run, attribute, regenerate.</h2>
+  <div class="term" style="margin-top:30px;">
+    <div class="tb"><span>terminal · packages-node/recursive-skill-improvement</span><span>node 22</span></div>
+    <pre style="font-size:15px; line-height:1.4;"><span class="c"># list every scenario that would run</span>
+$ cd packages-node/recursive-skill-improvement
+$ npm run eval:list
+<span class="c"># regenerate the coverage report</span>
+$ npm run coverage:use-cases
+<span class="c"># derive one scenario per documented use case</span>
+$ node src/cli.ts scenarios --docs-globs 'docs/components/*/use-cases.md,docs/fundamentals/systems/*/use-cases.md' \
+    --headings '^## '
+<span class="c"># run checkbox-group: three samples, with the behaviour axis (--behaviour)</span>
+$ node src/cli.ts eval --provider openai-compatible --models anthropic-claude-haiku-5-5 \
+    --base-url https://api.runware.ai/v1 --api-key "$RUNWARE_API_KEY" \
+    --scenario checkbox-group --samples 3 --behaviour
+<span class="c"># report and attribute each failure; improve only reports, it never edits docs</span>
+$ node src/cli.ts improve
+<span class="c"># from the repo root: regenerate the skill; fail if the committed skill differs</span>
+$ npm run skills:generate && npm run skills:check</pre>
+  </div>
+  <div class="foot"><span>Package scripts and src/cli.ts subcommands</span><span>· 13</span></div>
+</section>
+
+<!-- Slide 14 · ~70 s · configuration and compatibility -->
+<section class="slide">
+  <div class="kicker">Configuration and compatibility</div>
+  <h2>Provider and models are flags, not code.</h2>
+  <div class="cfg">
+    <div>
+      <div class="term">
+        <div class="tb"><span>1 · provider and models</span><span>flags</span></div>
+        <pre>$ node src/cli.ts eval --provider openai-compatible \
+    --models &lt;m1,m2&gt; --samples 3</pre>
+      </div>
+      <ul>
+        <li><span class="mono">--provider</span> openai-compatible (default), copilot, claude-code</li>
+        <li><span class="mono">--models</span> no default: pass it, or set $SKILL_TESTER_MODELS</li>
+        <li><span class="mono">--samples</span> samples per cell (scenario × model), default 1. We cite no cell below n=3.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="term">
+        <div class="tb"><span>2 · an OpenAI-compatible endpoint</span><span>Runware</span></div>
+        <pre>$ node src/cli.ts eval --provider openai-compatible \
+    --models anthropic-claude-haiku-5-5 \
+    --base-url https://api.runware.ai/v1 \
+    --api-key "$RUNWARE_API_KEY" \
+    --scenario checkbox-group --samples 3 --behaviour</pre>
+      </div>
+      <p>The whole surface is a base URL that speaks the OpenAI chat-completions API: a hosted gateway, OpenAI itself, or a local server. No harness change. Keep the key in the environment, out of shell history.</p>
+    </div>
+    <div>
+      <div class="term">
+        <div class="tb"><span>3 · also the Copilot SDK</span><span>second provider</span></div>
+        <pre>$ npm install @github/copilot-sdk && \
+    node src/cli.ts --provider copilot --models &lt;model&gt;</pre>
+      </div>
+      <div class="term">
+        <div class="tb"><span>env vars</span><span>read by the CLI</span></div>
+        <div class="kn two">
+          <div>SKILL_TESTER_PROVIDER</div><div>SKILL_TESTER_BASE_URL</div>
+          <div>SKILL_TESTER_MODELS</div><div>OPENAI_API_KEY</div>
+          <div>SKILL_TESTER_API_KEY</div><div>OPENAI_BASE_URL</div>
+          <div>SKILL_TESTER_CLAUDE_BIN</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="term">
+        <div class="tb"><span>4 · the other knobs</span><span>one line each</span></div>
+        <div class="kn">
+          <div>--pass-threshold  default 100</div>
+          <div>--max-turns       default 25, openai-compatible only</div>
+          <div>--behaviour       also run in headless Chromium</div>
+          <div>--kind            component | system | integration | repair</div>
+          <div>--scenario &lt;substring&gt;  name contains it</div>
+          <div>--limit &lt;n&gt;         run at most n</div>
+          <div>--skill &lt;dir&gt;       skill under test</div>
+          <div>--mock-agent      the mock-repo agent</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cfgnote">Subject model (openai-compatible) and subject agent (claude-code) are never averaged. No recorded cost is <span class="mark">n/a, not 0.</span></p>
+  <div class="foot"><span>Flags and env vars · src/cli.ts</span><span>· 14</span></div>
+</section>
+
+<!-- Slide 15 · ~50 s · low score -->
+<section class="slide">
+  <div class="kicker">Low score</div>
+  <h2>Samples 0, 100, 0, 100: the mean says 50%. The cell is a coin toss.</h2>
+  <div class="row" style="align-items:stretch;">
+    <div class="col" style="flex:1.25; display:flex; flex-direction:column; padding-top:20px;">
+      <div class="bars" id="bars">
+        <div class="meanline"></div>
+        <div class="meanlab">mean 50%</div>
+        <div class="bar"><span class="val" style="bottom:4px;">0%</span><i style="height:2px; position:absolute; bottom:0;"></i><span class="lab">sample 1</span></div>
+        <div class="bar"><i style="height:100%;"></i><span class="val" style="top:-30px;">100%</span><span class="lab">sample 2</span></div>
+        <div class="bar"><span class="val" style="bottom:4px;">0%</span><i style="height:2px; position:absolute; bottom:0;"></i><span class="lab">sample 3</span></div>
+        <div class="bar"><i style="height:100%;"></i><span class="val" style="top:-30px;">100%</span><span class="lab">sample 4</span></div>
+      </div>
+      <div class="stats">
+        <div><div class="n">50%</div><div class="l">mean</div></div>
+        <div><div class="n">0%</div><div class="l">min</div></div>
+        <div><div class="n">100%</div><div class="l">max</div></div>
+        <div><div class="n">50</div><div class="l">sd</div></div>
+      </div>
+    </div>
+    <div class="col" style="flex:1;">
+      <div class="label">What we do instead</div>
+      <ul style="margin-top:14px;" class="rules">
+        <li>Cite only cells with n ≥ 3. Below that, a cell is indicative only.</li>
+        <li>Read <span class="mark">min, max and sd</span>, not one number.</li>
+        <li>A mean of 50% from 0 and 100 values is not a result. It is volatility.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Why n ≥ 3</span><span>· 15</span></div>
+</section>
+
+<!-- Slide 16 · ~60 s · the recursive loop -->
+<section class="slide">
+  <div class="kicker">The recursive loop</div>
+  <h2>Measure, attribute, correct, regenerate, gate, <span style="white-space:nowrap;">re-run</span> until 100%.</h2>
+  <div class="row" style="align-items:center;">
+    <div id="ring" class="col" style="flex:0 0 500px;">
+      <div class="circ"></div>
+      <div class="nd dark" style="left:250px; top:60px;">1 · Measure</div>
+      <div class="nd" style="left:393px; top:142px;">2 · Attribute every failure</div>
+      <div class="nd acc" style="left:393px; top:308px;">3 · Correct the source doc</div>
+      <div class="nd" style="left:250px; top:390px;">4 · Regenerate the skill</div>
+      <div class="nd" style="left:107px; top:308px;">5 · Gate: skills:check</div>
+      <div class="nd" style="left:107px; top:142px;">6 · Re-run at n ≥ 3</div>
+    </div>
+    <div class="col" style="flex:1;">
+      <div class="label">Attribution, for every failure</div>
+      <div class="attr" style="margin-top:16px;">
+        <div><b>docs-gap</b>The docs were wrong or silent. Edit the docs at the source.</div>
+        <div><b>harness-defect</b>A check demanded what the prompt never said. Fix the check, not the docs.</div>
+        <div><b>model-behaviour</b>Not a docs gap. Record it; do not edit docs for it.</div>
+      </div>
+      <p class="small" style="margin-top:16px;">The tool reports and attributes; <span class="mono">improve</span> never edits docs. <span class="mark">A human corrects the source doc and approves that step.</span></p>
+      <p class="small" style="margin-top:10px; font-size:17px;">Skill-guide gaps: knowledge and navigation → docs-gap · harness → harness-defect · adherence → model-behaviour.</p>
+    </div>
+  </div>
+  <div class="foot"><span>The loop</span><span>· 16</span></div>
+</section>
+
+<!-- Slide 17 · ~40 s · coverage ratchet -->
+<section class="slide">
+  <div class="kicker">Coverage ratchet</div>
+  <h2>Coverage only goes up. A drop fails the build.</h2>
+  <div class="ratchet">
+    <div class="r"><div class="n">34</div><div class="track"><i style="width:20%;"></i></div><div class="l">components with documented use cases</div></div>
+    <div class="r"><div class="n">170</div><div class="track"><i style="width:100%;"></i></div><div class="l">documented use cases</div></div>
+    <div class="r"><div class="n">34</div><div class="track"><i style="width:20%;"></i></div><div class="l">components with a scenario</div></div>
+    <div class="r"><div class="n">32</div><div class="track"><i style="width:18.8%;"></i></div><div class="l">components with a behaviour test</div></div>
+    <div class="r"><div class="n">170</div><div class="track"><i style="width:100%;"></i></div><div class="l">reachable from a scenario</div></div>
+  </div>
+  <p class="small" style="margin-top:26px;"><span class="mark">170 package tests pass</span> (test:node). The numbers may only rise; the build enforces it.</p>
+  <div class="foot"><span>Ratchet · coverage:use-cases</span><span>· 17</span></div>
+</section>
+
+<!-- Slide 18 · ~50 s · real numbers -->
+<section class="slide">
+  <div class="kicker">Real numbers, cited honestly</div>
+  <h2>112 of 186 Claude Haiku 5.5 cells reach 100%.</h2>
+  <div class="row">
+    <div class="col">
+      <div class="bigfrac">112<span style="font-size:52px; letter-spacing:0;"> / 186</span></div>
+      <div class="track" style="margin-top:20px; height:30px;"><i style="width:60.2%;"></i></div>
+      <div class="clusters">
+        74 misses in 31 components and systems. Most cluster in:<br>
+        <span class="mono">combobox</span> 8 of 14 · <span class="mono">select-rich</span> 7 of 11<br>
+        <span class="mono">checkbox-group</span> 6 of 9 · <span class="mono">radio-group</span> 6 of 7<br>
+        <span class="mono">button</span> 3 of 8 · <span class="mono">input-file</span> 3 of 4 · <span class="mono">input-range</span> 3 of 5 · <span class="mono">menu</span> 3 of 3<br>
+        35 more in 23 components, 1 to 2 each
+      </div>
+    </div>
+    <div class="col">
+      <div class="label">Costs per cell, as recorded</div>
+      <table style="margin-top:12px;">
+        <tbody>
+          <tr><td>checkbox-group, the six misses</td><td class="num mono">$0.0071295 – $0.0229239</td></tr>
+          <tr><td>repair/iban-field · 100%, behaviour 3/3 · 76,454 tokens/run</td><td class="num mono">$0.0248867</td></tr>
+          <tr><td>integration/native-form-to-lion-form · 100% · 164,895 tokens/run</td><td class="num mono">$0.05564</td></tr>
+        </tbody>
+      </table>
+      <p class="small" style="margin-top:10px; font-size:16px;">Cost is per cell. The claude-code cost is notional: the CLI's API-rate figure, not what the subscription pays.</p>
+      <div class="label" style="margin-top:18px;">Rules for every number we show</div>
+      <ul class="rules" style="margin-top:10px;">
+        <li>Only cells with n ≥ 3.</li>
+        <li><span class="mono">n/a</span> is not 0. "Not attempted" (n=0) is not a score.</li>
+        <li>Subject model and subject agent results are <span class="mark">never averaged</span>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Measured · Claude Haiku 5.5</span><span>· 18</span></div>
+</section>
+
+<!-- Slide 19 · ~45 s · purpose and close -->
+<section class="slide">
+  <div class="kicker">Purpose</div>
+  <h2>We keep the skills maintainable, and therefore measurable.</h2>
+  <div class="chain">
+    <span class="chip">docs</span><span class="chip">→</span>
+    <span class="chip">index</span><span class="chip">synonyms</span><span class="chip">demo-only content</span><span class="chip">→</span>
+    <span class="chip">scenarios</span><span class="chip">checks</span><span class="chip">ledger</span><span class="chip">→</span>
+    <span class="chip acc">attribute, correct, gate, re-run</span>
+  </div>
+  <div class="closing">Microbenchmarking your skills: 100% measured, <span class="mark">0% drift</span>.</div>
+  <div class="foot"><span>recursive-skill-improvement · Microbenchmarking your skills</span><span>· 19</span></div>
+</section>
+
+</div>
+
+<div class="counter" id="counter">1 / 19</div>
+
+<script>
+(function () {
+  // Opener motif: a halftone of ink dots with one accent dot, built on load (no external assets).
+  var motif = document.getElementById('motif');
+  if (motif) {
+    var W = 500, H = 420, cols = 15, rows = 13, cx = W * 0.78, cy = H * 0.22, cell = W / cols;
+    for (var i = 0; i < cols; i++) {
+      for (var j = 0; j < rows; j++) {
+        var x = (i + 0.5) * cell, y = (j + 0.5) * (H / rows);
+        var d = Math.hypot((x - cx) / W, (y - cy) / H);
+        var r = Math.max(0, 1 - d * 1.9) * cell * 0.5;
+        if (r < 1.2) continue;
+        var b = document.createElement('b');
+        b.style.width = b.style.height = (r * 2) + 'px';
+        b.style.left = (x - r) + 'px';
+        b.style.top = (y - r) + 'px';
+        motif.appendChild(b);
+      }
+    }
+    var a = document.createElement('b');
+    a.className = 'acc';
+    a.style.width = a.style.height = '84px';
+    a.style.left = (cx - 42) + 'px';
+    a.style.top = (cy - 42) + 'px';
+    motif.appendChild(a);
+  }
+
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var counter = document.getElementById('counter');
+  var current = 0;
+
+  function show(n) {
+    current = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, k) { s.classList.toggle('active', k === current); });
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    history.replaceState(null, '', '#' + (current + 1));
+  }
+
+  function fit() {
+    var s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    document.documentElement.style.setProperty('--s', s);
+  }
+
+  // Keyboard: arrows, space, PageUp/PageDown, Home/End.
+  document.addEventListener('keydown', function (e) {
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ':
+        e.preventDefault(); show(current + 1); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+        e.preventDefault(); show(current - 1); break;
+      case 'Home': show(0); break;
+      case 'End': show(slides.length - 1); break;
+    }
+  });
+
+  // Tap/click: right half = next, left quarter = back, the band between is a no-op.
+  // A swipe also fires a click on touch devices, so clicks right after a swipe are ignored.
+  var swipedAt = 0;
+  document.addEventListener('click', function (e) {
+    if (Date.now() - swipedAt < 600) return;
+    var w = window.innerWidth;
+    if (e.clientX >= w * 0.5) show(current + 1);
+    else if (e.clientX < w * 0.25) show(current - 1);
+  });
+
+  // Swipe: a horizontal drag of more than 40px, dominant over vertical movement.
+  var sx = 0, sy = 0;
+  document.addEventListener('touchstart', function (e) {
+    sx = e.changedTouches[0].clientX; sy = e.changedTouches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var dx = e.changedTouches[0].clientX - sx;
+    var dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      swipedAt = Date.now();
+      show(dx < 0 ? current + 1 : current - 1);
+    }
+  }, { passive: true });
+
+  window.addEventListener('resize', fit);
+  fit();
+  var start = parseInt(location.hash.slice(1), 10);
+  show(isNaN(start) ? 0 : start - 1);
+})();
+</script>
+</body>
+</html>
