@@ -21,6 +21,14 @@ function getOne(name) {
   return index === -1 ? undefined : process.argv[index + 1];
 }
 
+/** @param {string} dir @returns {string[]} */
+function listFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? listFiles(full) : [full];
+  });
+}
+
 const destination = getOne('destination');
 if (!destination) {
   // eslint-disable-next-line no-console
@@ -48,14 +56,53 @@ const shareDemoSource = path.join(
 );
 await fs.promises.copyFile(shareDemoSource, path.join(destination, 'shareDemo.js'));
 
+// The playground page's "recommended" scoped-registry scenario needs the raw, vendored spec-1.x
+// polyfill asset at runtime (read and re-served alongside the hybrid patch, not bundled) - same file
+// @lion/ui's own test suite already vendors, so this copies the one source instead of growing a second.
+const scopedRegistryV1Source = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  '..',
+  'packages',
+  'ui',
+  'components',
+  'core',
+  'test',
+  'scoped-registry-v1',
+  'scoped-custom-element-registry.min.js',
+);
+await fs.promises.copyFile(
+  scopedRegistryV1Source,
+  path.join(destination, 'scoped-registry-v1.min.js'),
+);
+
+// The hybrid patch (the actual fix this repo ships, appended to the vendored polyfill above and built
+// separately so it can be esbuild-minified the same way the polyfill itself was) - built fresh here
+// rather than committing its dist output, same convention as every other generated asset in this chain.
+const { execFileSync } = await import('node:child_process');
+const hybridPolyfillRoot = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '..',
+  'scoped-registry-hybrid-polyfill',
+);
+execFileSync('node', ['scripts/build.mjs'], { cwd: hybridPolyfillRoot, stdio: 'inherit' });
+await fs.promises.copyFile(
+  path.join(hybridPolyfillRoot, 'dist', 'scoped-registry-hybrid.min.js'),
+  path.join(destination, 'scoped-registry-hybrid.min.js'),
+);
+// The detach/reattach hydration module itself - deliberately a loose, unbundled ESM file (not folded
+// into the minified polyfill bundle above) so a demo can import just this piece without the polyfill.
+await fs.promises.copyFile(
+  path.join(hybridPolyfillRoot, 'src', 'hydrate-declarative-registries.js'),
+  path.join(destination, 'hydrate-declarative-registries.js'),
+);
+
 const count = listFiles(destination).length;
 // eslint-disable-next-line no-console
-console.log(`Copied ${count} browser files to ${destination} (incl. the share fence's document builder)`);
-
-/** @param {string} dir @returns {string[]} */
-function listFiles(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? listFiles(full) : [full];
-  });
-}
+console.log(
+  `Copied ${count} browser files to ${destination} (incl. the share fence's document builder)`,
+);

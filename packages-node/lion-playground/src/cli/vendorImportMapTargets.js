@@ -38,18 +38,10 @@ function getArg(name) {
 
 /**
  * @param {string} repoRelativePath
- * @returns {string} the url path the host serves it under
- */
-function toUrlPath(repoRelativePath) {
-  return repoRelativePath.replace(/^packages\//, 'deps/@lion/');
-}
-
-/**
- * @param {string} urlPath
  * @returns {{sourceDir: string; urlDir: string} | undefined}
  */
-function toPackageFolders(urlPath) {
-  const parts = urlPath.split('/');
+function toPackageFolders(repoRelativePath) {
+  const parts = repoRelativePath.split('/');
   if (parts[0] === 'packages') {
     return { sourceDir: path.join('packages', parts[1]), urlDir: `deps/@lion/${parts[1]}` };
   }
@@ -58,6 +50,12 @@ function toPackageFolders(urlPath) {
   // package (parse5, not entities) and then skipped the nested folder through this file's own filter, so the mapped
   // url 404'd and the browser reported `Failed to fetch dynamically imported module`. The *last* segment is the one
   // that names the package, and the folder to copy from is the one beside it.
+  //
+  // sourceDir is built from these REPO-relative parts, not the url-mapped ones: an earlier version ran this same
+  // slice on toUrlPath(repoRelativePath)'s already-"deps/@lion/..."-prefixed parts, so a dependency nested under
+  // `packages/<x>/node_modules/...` got a sourceDir of `deps/@lion/<x>/node_modules/...` — a path that only ever
+  // exists AFTER vendoring, not before — and the existence check correctly, confusingly, failed on the very
+  // folder this function was about to create.
   const lastNodeModules = parts.lastIndexOf('node_modules');
   if (lastNodeModules !== -1 && parts[lastNodeModules + 1]) {
     const scoped = parts[lastNodeModules + 1].startsWith('@');
@@ -174,9 +172,10 @@ function resolveFromFilesystem(repoRelativePath) {
   for (let index = 1; index < segments.length; index += 1) {
     const candidate = segments.slice(0, index + 1).join('/');
     const pkgJsonPath = path.join(candidate, 'package.json');
-    if (!fs.existsSync(pkgJsonPath)) continue;
-    const name = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8')).name;
-    return name ? { urlDir: `deps/${name}`, sourceDir: candidate } : undefined;
+    if (fs.existsSync(pkgJsonPath)) {
+      const { name } = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+      return name ? { urlDir: `deps/${name}`, sourceDir: candidate } : undefined;
+    }
   }
   return undefined;
 }
@@ -192,7 +191,7 @@ async function vendorImportMapTargets() {
   for (const entries of Object.values(importMapPerPackage)) {
     for (const repoRelativePath of Object.values(entries)) {
       entryCount += 1;
-      let resolved = toPackageFolders(toUrlPath(repoRelativePath));
+      let resolved = toPackageFolders(repoRelativePath);
       if (!resolved) {
         // N.B. the rule above is written for the `packages/<x>` layout. A package that lives elsewhere —
         // `packages-node/<x>`, which is what the node demo runner vendors — has no such mapping, so its
@@ -231,7 +230,11 @@ async function vendorImportMapTargets() {
      * build the branch while it is there (exclude: [] errored, include: [node_modules] sat in building for fifteen
      * minutes). Copying the files it points at is what the url scheme needs anyway.
      */
-    await fs.promises.cp(from, to, { recursive: true, dereference: true, filter: makeFilter(from) });
+    await fs.promises.cp(from, to, {
+      recursive: true,
+      dereference: true,
+      filter: makeFilter(from),
+    });
   }
 
   const compiler = await vendorTypescriptCompiler(destination);
