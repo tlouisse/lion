@@ -42,16 +42,17 @@ class ChildProcess extends EventEmitter {
     this.stdout = new EventEmitter();
     this.stderr = new EventEmitter();
     this.stdin = { write: () => false, end: () => {} };
-    this.pid = nextPid++;
+    this.pid = nextPid;
+    nextPid += 1;
     this.exitCode = null;
     this.killed = false;
     /** @type {import('../worker-threads.js').Worker | null} */
     this._worker = null;
   }
 
-  /** @param {string} [_signal] */
+  /** @param {string} [_signal] unused - a worker is terminated or it is not; see the file header */
   kill(_signal = 'SIGTERM') {
-    void _signal;
+    // eslint-disable-line no-unused-vars
     if (this.killed || this.exitCode !== null) return false;
     this.killed = true;
     this._worker?.terminate();
@@ -69,8 +70,10 @@ class ChildProcess extends EventEmitter {
  * @param {{env?: Record<string, string>}} [options]
  * @returns {ChildProcess}
  */
-export function spawn(command, args = [], options = {}) {
-  void options;
+export function spawn(command, args = [], _options = {}) {
+  // eslint-disable-line no-unused-vars
+  // _options kept in the signature to match Node's real spawn(command, args, options) shape - this
+  // shim has no env/cwd/stdio options to apply yet.
   const child = new ChildProcess();
   const modulePath = programs.get(command);
   if (!modulePath) {

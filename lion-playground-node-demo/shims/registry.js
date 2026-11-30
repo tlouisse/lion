@@ -16,6 +16,7 @@ import * as fsPromises from './fs-promises.js';
 import * as os from './os.js';
 import * as path from './path.js';
 import * as process from './process.js';
+import * as test from './test.js';
 import * as url from './url.js';
 import * as util from './util.js';
 import * as workerThreads from './worker-threads.js';
@@ -26,7 +27,18 @@ import { SHIM_FILES } from './shim-files.js';
 export { SHIM_FILES };
 
 /** @type {Record<string, object>} shim name -> the module behind it, for direct use in a host page */
-export const shimModules = { fs, fsPromises, path, process, os, util, events, url, workerThreads };
+export const shimModules = {
+  fs,
+  fsPromises,
+  path,
+  process,
+  os,
+  util,
+  events,
+  url,
+  workerThreads,
+  test,
+};
 
 /**
  * Builtins that work. Pure computation or a browser API with the same shape.
@@ -44,6 +56,7 @@ export const COVERED = [
   'process',
   'querystring',
   'string_decoder',
+  'test',
   'timers',
   'url',
   'util',
@@ -53,11 +66,14 @@ export const COVERED = [
  * Builtins that work with a documented limit.
  */
 export const PARTIAL = {
-  crypto: 'WebCrypto behind the common hashes and random; no X509, key formats or ciphers beyond AES-GCM',
+  crypto:
+    'WebCrypto behind the common hashes and random; no X509, key formats or ciphers beyond AES-GCM',
   fs: 'an in-memory filesystem: no watchers, streams, file descriptors, permissions or symlinks',
   process: 'argv/env/cwd/exit/stdout/stderr; no signals, no IPC, no real memory numbers',
-  stream: 'the browser has no streaming filesystem; a package that pipes files needs a real runtime',
+  stream:
+    'the browser has no streaming filesystem; a package that pipes files needs a real runtime',
   zlib: 'only if the package is bundlable with a browser zlib; not provided by this registry',
+  // eslint-disable-line camelcase -- the real Node specifier name
   worker_threads:
     'a real module Web Worker behind the API: another thread, another realm. workerData travels in the worker url hash, the filesystem shim is per-realm rather than shared, there is no SharedArrayBuffer (needs cross-origin isolation) and no receiveMessageOnPort (needs a synchronous port read)',
 };
@@ -97,7 +113,7 @@ export const UNCOVERED = [
  * calls `registerProgram()` gets a plain ENOENT exactly like today.
  */
 export const KERNEL_VARIANTS = {
-  child_process: 'kernel/child-process.js',
+  child_process: 'kernel/child-process.js', // eslint-disable-line camelcase -- the real Node specifier name
 };
 
 export const KERNEL_PARTIAL_NOTE =

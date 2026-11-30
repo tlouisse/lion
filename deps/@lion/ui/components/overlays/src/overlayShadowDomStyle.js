@@ -82,7 +82,13 @@ export const overlayShadowDomStyle = css`
     width: 100%;
     height: 100%;
     z-index: -1;
-    background-color: #333333;
+    /*
+     * Both overridable from outside the shadow root: a custom property crosses the boundary, so a consumer can
+     * give its own backdrop a different colour or a frosted look without touching this file again. Unset by
+     * default, so nothing changes for an existing consumer.
+     */
+    background-color: var(--overlay-backdrop-color, #333333);
+    backdrop-filter: var(--overlay-backdrop-filter, none);
     display: none;
   }
 

@@ -17,7 +17,8 @@ export const SHIM_FILES = {
   util: 'util.js',
   events: 'events.js',
   url: 'url.js',
-  worker_threads: 'worker-threads.js',
+  worker_threads: 'worker-threads.js', // eslint-disable-line camelcase -- the real Node specifier name
+  test: 'test.js',
 };
 
 export default { SHIM_FILES };

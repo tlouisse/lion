@@ -518,13 +518,39 @@ main {
     font-weight: 600;
     letter-spacing: -0.04em;
     margin-bottom: 24px;
-    background: linear-gradient(180deg, var(--_dark-hero-gradient-from) 0%, var(--_dark-hero-gradient-to) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
     color: var(--_dark-hero-gradient-from);
     /* A large space under the headline's last line: Everywhere. is where the sentence ends and the page needs air there. */
     margin-bottom: 96px;
+}
+
+/*
+ * The gradient is on the three words, not on the <h1>. background-clip: text on an ancestor paints through the glyphs
+ * of EVERY descendant, and a descendant's own clip-path/overflow does not take its text out of that mask. The picker
+ * lives inside this heading, so with the gradient on the h1:
+ *   - the sr-only <label> (correctly 1x1, clip-path: inset(100%)) still showed "Design system", because the h1's
+ *     gradient was painted into its overflowing glyphs (measured text rect 309x65);
+ *   - every descendant inherited -webkit-text-fill-color: transparent, so "Flexible." had no ink of its own. Under
+ *     Lion's 8% pill the h1's gradient showed through; under Material's opaque rgb(231, 224, 236) it was gone.
+ * Each word carries its own slice of the one top-to-bottom gradient, so the sentence still fades down line by line.
+ */
+.hero h1 .hero-pill {
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    -webkit-box-decoration-break: slice;
+    box-decoration-break: slice;
+}
+
+.hero h1 .hero-pill:nth-of-type(1) {
+    background-image: linear-gradient(180deg, var(--_dark-hero-gradient-from), color-mix(in oklab, var(--_dark-hero-gradient-from) 80%, var(--_dark-hero-gradient-to)));
+}
+
+.hero h1 .hero-pill:nth-of-type(2) {
+    background-image: linear-gradient(180deg, color-mix(in oklab, var(--_dark-hero-gradient-from) 60%, var(--_dark-hero-gradient-to)), color-mix(in oklab, var(--_dark-hero-gradient-from) 30%, var(--_dark-hero-gradient-to)));
+}
+
+.hero h1 .hero-pill:nth-of-type(3) {
+    background-image: linear-gradient(180deg, color-mix(in oklab, var(--_dark-hero-gradient-from) 20%, var(--_dark-hero-gradient-to)), var(--_dark-hero-gradient-to));
 }
 
 /*
@@ -584,6 +610,15 @@ main {
     text-decoration: none;
 }
 
+/*
+ * Robust. is the claim the other three words qualify, so it is the boldest thing in the sentence: 800 against the
+ * 600 the h1 and the other three doors are drawn at. Manrope is loaded at 600/700/800, so this is a real weight and
+ * not a synthetic one.
+ */
+.hero-pill--bolder {
+    font-weight: 800;
+}
+
 
 
 .hero-pill:hover,
@@ -591,6 +626,282 @@ main {
     text-decoration: underline;
     text-decoration-thickness: 0.04em;
     text-underline-offset: 0.12em;
+}
+
+/*
+ * The hero's select-rich. It is positioned so the listbox can be anchored to it: Lion renders the listbox as a
+ * light-DOM child (<lion-options>), and inside the headline a `fixed` overlay anchors to the h1 instead of the
+ * viewport, because the h1 carries a scroll animation whose filter creates a containing block. An absolute child
+ * of a positioned wrapper is anchored to the wrapper and does not care about any of that.
+ */
+.theme-picker {
+    position: relative;
+    display: inline-block;
+}
+
+/*
+ * Before the element upgrades. The server-rendered HTML holds the light-DOM label and all four options as plain
+ * children, and nothing hides them yet: the sr-only rule, the invoker and the overlay that moves the options out of
+ * the flow all belong to <hero-select-rich>'s own shadow and code, which do not exist until the module has loaded.
+ * Measured on a phone at ~800ms: "Design system" and "Lion the design system" painted on top of each other in the
+ * headline. Only the page can style an undefined element, so this rule lives here, not in the extension.
+ *
+ * The children are hidden and the word is drawn from the host's own `word` attribute, in the Lion invoker's exact
+ * shape - so "Flexible." is in the sentence from the first paint and nothing moves when the real invoker takes over.
+ */
+hero-select-rich:not(:defined) > * {
+    display: none;
+}
+
+hero-select-rich:not(:defined)::before {
+    content: attr(word);
+    display: inline-block;
+    font-family: "Cormorant Garamond", "EB Garamond", Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+    border-radius: 0.28em;
+    padding: 0.10em 0.30em;
+}
+
+/*
+ * The hero is a dark block, so it declares its own color-scheme. Every token in the portal is a light-dark() pair,
+ * and light-dark() resolves by color-scheme - which a shadow root does not inherit. Measured before this: the
+ * invoker's ink was rgb(17, 17, 17) and an option label rgb(17, 17, 17) on a hero whose heading is
+ * rgb(255, 255, 255), i.e. near-invisible text and a near-invisible pill. Declaring it here fixes both at once.
+ */
+.hero {
+    color-scheme: dark;
+}
+
+/*
+ * label-sr-only's light-DOM half now lives in the extension itself, not here: HeroSelectRich
+ * (@lion/select-rich-skin) applies `:host([label-sr-only]) ::slotted(label) { ... }` directly, gated
+ * by the same attribute Lion's FormControlMixin already reflects. Any consumer of
+ * <hero-select-rich label-sr-only> gets the hidden light-DOM label now, not only this page.
+ */
+
+/* The listbox anchors to the select-rich, not to whatever happens to be positioned further up. */
+.theme-picker hero-select-rich {
+    display: inline-block;
+    position: relative;
+}
+
+/* The closed control shrink-wraps the word instead of taking the headline's full width. */
+.theme-picker hero-select-invoker {
+    width: fit-content;
+    max-width: 100%;
+}
+
+/*
+ * The listbox. Lion's own <lion-options> is a light-DOM child, so the portal can style it: a card under the word
+ * on a wide screen, and the bottom sheet the hand-rolled version had on a phone.
+ */
+.theme-picker lion-options,
+.theme-picker lion-options[style] {
+    /*
+     * Fixed, and placed by the script. Lion's overlay put the list at x 1036 while its trigger sits at 594 - moving
+     * `left` and watching the box follow exactly showed the offsets do apply, against an anchor that is not the
+     * wrapper. The h1's filter used to be a containing block too; that is gone (see scroll-animations.css), and
+     * fixed takes the anchor out of the question entirely. The script writes the invoker's own rect in.
+     */
+    position: fixed !important;
+    transform: none !important;
+    inset: auto !important;
+    z-index: 60;
+    min-width: 240px;
+    /* A narrow anchored menu caps its own width (Primer's 320px); the sheet and the dialog get theirs at once in
+       their own blocks below. */
+    max-width: var(--skin-overlay-max-width, none);
+    max-height: min(60vh, 420px);
+    overflow: auto;
+    margin: 0;
+    list-style: none;
+    /*
+     * These used to be generic dark-card fallbacks, applied no matter which design system was selected - the
+     * invoker changed skin but the open listbox never did, because index.astro's own `SKINS` object wrote a
+     * second, separate `--hero-listbox-*` namespace the invoker never read. Both now read the SAME `--skin-*`
+     * custom properties `HeroSelectRich`'s `skin` attribute sets (heroSkinTokens.js, in @lion/select-rich-skin) -
+     * one source of truth for the invoker and the listbox. Lion's own dark card is still the fallback, so
+     * `skin="lion"` (heroSkinTokens sets nothing for it) keeps exactly today's look.
+     */
+    /*
+     * Typography is set here, not inherited. lion-options sits inside the <h1> in the DOM, so before this every
+     * option and hint inherited the headline's tracking and weight - measured on a phone: letter-spacing -1.92px
+     * (the h1's -0.04em at 48px) and weight 600 on a 15px option label, in every skin. Lion's fallback face is
+     * Inter, not the headline's Manrope: Manrope is only loaded at 600/700/800, so the 400 hint fell back to 600.
+     */
+    font-family: var(--skin-font-family, Inter, system-ui, sans-serif);
+    font-weight: var(--skin-font-weight, 500);
+    font-style: normal;
+    letter-spacing: var(--skin-letter-spacing, 0);
+    padding: var(--skin-padding, 6px);
+    background: var(--skin-surface, var(--card-bg, var(--surface, #fff)));
+    color: var(--skin-on-surface, var(--text-primary));
+    border: var(--skin-border, 1px solid var(--border-color));
+    border-radius: var(--skin-radius, 10px);
+    box-shadow: var(--skin-elevation, 0 18px 44px rgb(0 0 0 / 0.22));
+}
+
+.theme-picker lion-options [role='option'] {
+    /*
+     * LionOption's own shadow root hard-codes `background-color: white` on its `:host` (no token, no
+     * light-dark()) - measured: the unselected, unhovered options stayed white-on-white against this card's
+     * rgb(10, 10, 10). Transparent here lets the card's own background show through for every option.
+     */
+    background: transparent;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: var(--skin-option-padding, 10px 12px);
+    min-height: var(--skin-option-min-height, 0);
+    border-radius: var(--skin-option-radius, 8px);
+    cursor: pointer;
+    font-size: var(--skin-font-size, 15px);
+    line-height: var(--skin-line-height, 1.4);
+    /* Rows separated by air (shoelace), by a hairline (base UI) or by nothing (material, lion). */
+    margin-bottom: var(--skin-option-gap, 0);
+    border-bottom: var(--skin-option-divider, none);
+}
+
+.theme-picker lion-options [role='option']:last-child {
+    margin-bottom: 0;
+    border-bottom: none;
+}
+
+.theme-picker lion-options [role='option']:hover {
+    background: var(--skin-hover, color-mix(in srgb, var(--text-primary) 10%, transparent));
+    color: var(--skin-hover-ink, inherit);
+}
+
+.theme-picker lion-options [role='option'][aria-selected='true'] {
+    background: var(--skin-selected, color-mix(in srgb, var(--text-primary) 10%, transparent));
+    /* iOS marks the chosen row by its ink (system blue) rather than by a fill, so the tone is a token too. */
+    color: var(--skin-selected-ink, inherit);
+}
+
+.theme-picker lion-options [role='option']:hover[aria-selected='true'] {
+    background: var(--skin-hover, color-mix(in srgb, var(--text-primary) 10%, transparent));
+}
+
+/* Shoelace's checkmark column: only that skin sets --skin-option-check, everywhere else content stays none. */
+.theme-picker lion-options [role='option'][aria-selected='true']::before {
+    content: var(--skin-option-check, none);
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.theme-picker lion-options .theme-picker__hint {
+    display: block;
+    font-weight: 400;
+    font-size: var(--skin-hint-size, 12px);
+    letter-spacing: var(--skin-hint-letter-spacing, 0);
+    /* Secondary ink: the skin's on-surface-variant, or for Lion 85% of the card's ink (0.7 measured too low on
+       rgb(10, 10, 10)). */
+    color: var(--skin-on-surface-variant, color-mix(in srgb, currentColor 85%, transparent));
+}
+
+.theme-picker lion-options [role='option']:hover .theme-picker__hint {
+    color: var(--skin-hover-ink, var(--skin-on-surface-variant, color-mix(in srgb, currentColor 85%, transparent)));
+}
+
+/*
+ * The backdrop. `hasBackdrop: true` (HeroSelectRich._defineOverlayConfig) makes Lion render one; these two
+ * custom properties cross the shadow boundary Lion's own backdrop lives behind (overlayShadowDomStyle.js) so the
+ * portal can give it a look instead of Lion's flat `#333333` dim.
+ */
+.theme-picker hero-select-rich {
+    --overlay-backdrop-color: color-mix(in srgb, #0a0a0a 55%, transparent);
+    --overlay-backdrop-filter: blur(6px) saturate(1.1);
+}
+
+/*
+ * HOW the list is presented. Five shapes, and the one axis that makes eight skins read as different products
+ * rather than one list in eight palettes:
+ *
+ *   menu    anchored under the word, on every viewport (Primer - GitHub does not sheet a picker on a phone)
+ *   card    floating near it, with a margin all around (Shoelace)
+ *   sheet   a bottom sheet, edge to edge (Lion, Material's modal sheet, Carbon's square one)
+ *   panel   a bare panel at the bottom edge, no corners (Base UI)
+ *   dialog  a centred dialog (Ionic/iOS's alert-style chooser, Fluent's Dialog)
+ *
+ * The skin picks one with `--skin-presentation` (heroSkinTokens.js) and `HeroSelectRich` mirrors the resolved
+ * value onto `data-presentation` on the host, because CSS cannot select on a custom property's value. The
+ * geometry that follows from it - radius, padding, max-width, drag handle - comes from that same skin's
+ * `--skin-overlay-*` tokens, so a new language is a token block and nothing else.
+ *
+ * `menu` and `card` on a wide screen are placed by the page's script, which is why only the CSS-placed
+ * presentations appear here: the script reads `picker.presentation` and skips anchoring for the rest.
+ */
+.theme-picker hero-select-rich[data-presentation='dialog'] lion-options {
+    /*
+     * Centred on BOTH viewports, and that is the point: an alert-style chooser does not become a bottom sheet
+     * on a phone, and does not become a drop-down on a desktop. iOS centres a modal choice on a 390px phone and
+     * on a 1440px display alike, and Fluent's Dialog does the same.
+     */
+    inset: auto !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    /*
+     * !important on the box too, not only on the placement: the phone rule below sets `width: auto
+     * !important` for the bottom-edge shapes, and an important declaration beats a normal one no matter
+     * how specific the normal one is - measured 174px wide instead of the 270px this asks for, i.e. the
+     * dialog sized itself to its longest label while left:50% still centred it.
+     */
+    width: calc(100vw - 48px) !important;
+    min-width: 0 !important;
+    max-width: var(--skin-overlay-max-width, 320px) !important;
+    max-height: min(70vh, 560px) !important;
+    overflow: auto;
+    border-radius: var(--skin-overlay-radius, 14px);
+    padding: var(--skin-overlay-padding, 6px);
+}
+
+/*
+ * On a phone. The bottom-edge shapes are the default here, and the other two override their own placement; the
+ * attribute selectors are more specific than the base rule, so the order of these blocks does not matter and
+ * neither does the base rule's own !important.
+ */
+@media (max-width: 1023px) {
+    .theme-picker lion-options,
+    .theme-picker lion-options[style] {
+        position: fixed !important;
+        transform: none !important;
+        inset: auto 0 0 0 !important;
+        width: auto !important;
+        min-width: 0;
+        max-height: 70vh;
+        border-radius: var(--skin-overlay-radius, 16px 16px 0 0);
+        padding: var(--skin-overlay-padding, 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)));
+    }
+
+    /* Shoelace's floating card: the same footprint lifted off all three edges. */
+    .theme-picker hero-select-rich[data-presentation='card'] lion-options {
+        inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px !important;
+    }
+
+    /* Primer's remaining anchored menu: no bottom anchor at all, so the page's own left/top stands. */
+    .theme-picker hero-select-rich[data-presentation='menu'] lion-options {
+        inset: auto !important;
+        max-width: var(--skin-overlay-max-width, 320px);
+        max-height: min(50vh, 340px);
+    }
+
+    /* Material's modal sheet is the only one that announces itself with a drag handle. */
+    .theme-picker lion-options::before {
+        content: '';
+        display: var(--skin-overlay-handle, none);
+        width: 32px;
+        height: 4px;
+        margin: 8px auto 16px;
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--skin-on-surface-variant, currentColor) 40%, transparent);
+    }
 }
 
 .theme-picker__trigger:hover,
@@ -1354,13 +1665,6 @@ html {
     }
 }
 
-
-/*
- * On a phone the theme list is a bottom sheet rather than a dropdown under the word: it comes up from the bottom edge
- * with a dimmed page behind it, which is the pattern the platform uses for a choice list out of reach of the thumb.
- * The backdrop is a sibling inside the picker, so one element keeps the pair in step and a tap on it closes.
- */
-}
 
 @media (prefers-reduced-motion: reduce) {
     .theme-picker__sheet,

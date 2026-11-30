@@ -64,7 +64,8 @@ export function toVendoredUrl(repoRelativePath, packageName, assetsOrigin) {
   const directoryName = packageName.split('/').pop();
   const segments = repoRelativePath.split('/');
   const rootIndex = segments.indexOf(directoryName);
-  const insidePackage = rootIndex === -1 ? repoRelativePath : segments.slice(rootIndex + 1).join('/');
+  const insidePackage =
+    rootIndex === -1 ? repoRelativePath : segments.slice(rootIndex + 1).join('/');
   return `${assetsOrigin}/deps/${packageName}${insidePackage ? `/${insidePackage}` : ''}`;
 }
 
@@ -197,15 +198,16 @@ export function runDemoInFence({
   container.appendChild(iframe);
 
   return new Promise((resolve, reject) => {
+    let timer;
     const onMessage = event => {
       if (event.source !== iframe.contentWindow) return;
-      const data = event.data;
+      const { data } = event;
       if (!data || data.source !== REPORT_SOURCE) return;
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
       resolve({ log: data.log, exitCode: data.exitCode, files: data.files });
     };
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
       window.removeEventListener('message', onMessage);
       reject(new Error(`The demo did not report back within ${timeoutMs}ms`));
     }, timeoutMs);
@@ -220,10 +222,7 @@ export function runDemoInFence({
  * @param {unknown} payload
  */
 export function requestRerun(iframe, payload) {
-  iframe.contentWindow.postMessage(
-    { source: `${REPORT_SOURCE}-request`, payload },
-    '*',
-  );
+  iframe.contentWindow.postMessage({ source: `${REPORT_SOURCE}-request`, payload }, '*');
 }
 
 export default {
