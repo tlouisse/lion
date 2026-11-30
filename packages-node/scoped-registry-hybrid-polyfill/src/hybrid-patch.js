@@ -53,4 +53,46 @@ Object.defineProperties(Document.prototype, {
   },
 });
 
+// The gap `Document.prototype` above closes is about which OPTION KEYS are read; this second gap is about
+// WHICH OBJECT gets the call at all. `@open-wc/scoped-elements`'s `createRenderRoot()` sets
+// `this.renderOptions.creationScope = shadowRoot` - lit-html's template-clone step then calls
+// `creationScope.importNode(content, deep)` directly on the shadow root, never on `document`. The vendored
+// 1.x polyfill's own `attachShadow` patch (unlike this one) does leave every shadow root it creates with a
+// working `customElementRegistry` getter - it just never adds `ShadowRoot.prototype.importNode` (or
+// `createElement`) to go with it, so that call throws "importNode is not a function" before the alias above
+// is ever reached. Mirrors `NextScopedElementsMixin`'s own importNode override (same file, scopedC) for the
+// options shape: `selfOnly: true` on a shallow import, omitted (so every descendant is re-scoped) on a deep
+// one - this only adds the two entry points the 1.x spec itself never put on ShadowRoot, not a replacement
+// for it.
+if (!ShadowRoot.prototype.importNode) {
+  Object.defineProperties(ShadowRoot.prototype, {
+    importNode: {
+      value(node, deep = true) {
+        const { customElementRegistry } = this;
+        if (customElementRegistry == null) return importNode.call(this.ownerDocument, node, deep);
+        const options = deep
+          ? { customElementRegistry }
+          : { customElementRegistry, selfOnly: true };
+        return importNode.call(this.ownerDocument, node, options);
+      },
+      enumerable: true,
+      configurable: true,
+    },
+    createElement: {
+      value(tagName, options) {
+        const { customElementRegistry } = this;
+        return createElement.call(
+          this.ownerDocument,
+          tagName,
+          customElementRegistry == null
+            ? options
+            : aliasRegistry({ ...options, customElementRegistry }),
+        );
+      },
+      enumerable: true,
+      configurable: true,
+    },
+  });
+}
+
 window.CustomElementRegistryPolyfill.hybridPatched = true;
