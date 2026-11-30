@@ -5,7 +5,12 @@ import sinon from 'sinon';
 import path from 'path';
 // @ts-expect-error
 import mockFs from 'mock-fs';
-import { getPackageJson, resolveExportMap, createImportMap } from './createImportMap.js';
+import {
+  getPackageJson,
+  resolveExportMap,
+  createImportMap,
+  diffImportMapsForServerScope,
+} from './createImportMap.js';
 
 beforeEach(() => {
   mockFs({
@@ -148,6 +153,79 @@ describe('createImportMap.js', () => {
         'no-exports-package': {
           './index.js': 'packages/no-exports-pkg/index.js',
         },
+      });
+    });
+
+    it('resolves the "node" branch of a dual-conditioned export when nodeResolveMode is "node"', async () => {
+      mockFs({
+        '/monoroot/packages/dual-pkg': {
+          'package.json':
+            '{"name": "dual-package", "exports": {"./is-server.js": {"browser": "./is-server.js", "node": "./node/is-server.js", "default": "./is-server.js"}}}',
+          'is-server.js': '',
+          node: { 'is-server.js': '' },
+        },
+      });
+
+      const defaultResult = await createImportMap(['/monoroot/packages/dual-pkg'], {
+        cwd: '/monoroot',
+      });
+      const nodeResult = await createImportMap(['/monoroot/packages/dual-pkg'], {
+        cwd: '/monoroot',
+        nodeResolveMode: 'node',
+      });
+
+      expect(defaultResult).to.deep.equal({
+        'dual-package': { './is-server.js': 'packages/dual-pkg/is-server.js' },
+      });
+      expect(nodeResult).to.deep.equal({
+        'dual-package': { './is-server.js': 'packages/dual-pkg/node/is-server.js' },
+      });
+    });
+  });
+
+  describe('diffImportMapsForServerScope', () => {
+    it('keeps only entries whose resolved path differs between the two maps', () => {
+      const clientMap = {
+        'lit-html': {
+          '.': 'node_modules/lit-html/lit-html.js',
+          './is-server.js': 'node_modules/lit-html/is-server.js',
+        },
+        'lit-element': {
+          '.': 'node_modules/lit-element/lit-element.js',
+        },
+      };
+      const serverMap = {
+        'lit-html': {
+          '.': 'node_modules/lit-html/lit-html.js',
+          './is-server.js': 'node_modules/lit-html/node/is-server.js',
+        },
+        'lit-element': {
+          '.': 'node_modules/lit-element/lit-element.js',
+        },
+      };
+
+      const diff = diffImportMapsForServerScope(clientMap, serverMap);
+
+      expect(diff).to.deep.equal({
+        'lit-html': { './is-server.js': 'node_modules/lit-html/node/is-server.js' },
+      });
+    });
+
+    it('returns an empty map when nothing differs between the two maps', () => {
+      const map = { 'lit-html': { '.': 'node_modules/lit-html/lit-html.js' } };
+      expect(diffImportMapsForServerScope(map, map)).to.deep.equal({});
+    });
+
+    it('includes an entry present only in the server map', () => {
+      const clientMap = {};
+      const serverMap = {
+        'lit-html': { './is-server.js': 'node_modules/lit-html/node/is-server.js' },
+      };
+
+      const diff = diffImportMapsForServerScope(clientMap, serverMap);
+
+      expect(diff).to.deep.equal({
+        'lit-html': { './is-server.js': 'node_modules/lit-html/node/is-server.js' },
       });
     });
   });

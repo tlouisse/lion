@@ -11,6 +11,13 @@ export function remarkRewriteMdLinks({ hasTrailingSlash = false, base = '' } = {
         const resolvedUrl = path.resolve(currentDir, node.url);
         const relativePath = path.relative(currentDir, resolvedUrl);
         node.url = relativePath.replace(/\.md$/, hasTrailingSlash ? '/' : '');
+        return;
+      }
+      // Same root-path-vs-prefix-deploy gap as the image case below, for a plain link to another
+      // page on the site (not a cross-doc .md link, already handled above): content is written as
+      // if the site is served from '/', which 404s the moment a fork deploys it under a prefix.
+      if (base && node.url && node.url.startsWith('/') && !node.url.startsWith('//')) {
+        node.url = `${base}${node.url}`;
       }
     });
 

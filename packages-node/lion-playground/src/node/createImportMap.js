@@ -262,12 +262,13 @@ function compareVersions(a = '', b = '') {
  * @param {{
  *  packagesToTraceDepsFor?: string[];
  *  cwd?: string;
+ *  nodeResolveMode?: string;
  * }} opts
  * @returns {Promise<ImportMap>} the import map
  */
 export async function createImportMap(
   pkgRootPaths,
-  { packagesToTraceDepsFor = [], cwd = process.cwd() } = {},
+  { packagesToTraceDepsFor = [], cwd = process.cwd(), nodeResolveMode = 'default' } = {},
 ) {
   if (!Array.isArray(pkgRootPaths) || pkgRootPaths.length === 0) {
     throw new Error('No package root path(s) provided');
@@ -291,7 +292,7 @@ export async function createImportMap(
    * @param {{[exposed: string]: string}} entries
    */
   const choose = (pkgJson, entries) => {
-    const name = pkgJson.name;
+    const { name } = pkgJson;
     const current = chosen[name];
     if (!current) {
       chosen[name] = { version: pkgJson.version, entries };
@@ -322,7 +323,7 @@ export async function createImportMap(
       if (pkgJson.exports) {
         const exportMap = pkgJson.exports || {};
         const exportMapPaths = await resolveExportMap(exportMap, {
-          nodeResolveMode: 'default',
+          nodeResolveMode,
           packageRootPath: pkgRootPath,
         });
         for (const { internal, exposed } of exportMapPaths) {
@@ -367,4 +368,28 @@ export async function createImportMap(
 
   await walk(pkgRootPaths);
   return importMap;
+}
+
+/**
+ * The entries a package resolves differently under `nodeResolveMode: 'node'` than under the default
+ * (browser-oriented) resolution - the generic form of what `lit-html/is-server.js` needed: any dual-
+ * conditioned export (`{ "browser": {...}, "node": {...}, "default": ... }`), not just that one file,
+ * ends up here if its node-resolved path differs from its default-resolved path. A package that has
+ * no such split (most of them) contributes nothing - this is meant to seed an import-map `scopes`
+ * entry for code that is conceptually "server-side", not to replace the default map wholesale.
+ * @param {ImportMap} clientMap import map built with the default nodeResolveMode
+ * @param {ImportMap} serverMap import map built with nodeResolveMode: 'node', over the SAME packages
+ * @returns {ImportMap} only the entries that differ between the two, keyed the same way as both inputs
+ */
+export function diffImportMapsForServerScope(clientMap, serverMap) {
+  /** @type {ImportMap} */
+  const diff = {};
+  for (const [packageName, serverEntries] of Object.entries(serverMap)) {
+    const clientEntries = clientMap[packageName] || {};
+    for (const [exposed, serverPath] of Object.entries(serverEntries)) {
+      if (clientEntries[exposed] === serverPath) continue; // eslint-disable-line no-continue
+      diff[packageName] = { ...diff[packageName], [exposed]: serverPath };
+    }
+  }
+  return diff;
 }

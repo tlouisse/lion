@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
-const outDir = path.join(repoRoot, 'portal/public/lion-playground-node-demo');
+const outDir = path.join(repoRoot, 'portal/node-demo-assets');
 const hashFile = path.join(outDir, '.prepare-node-demo.hash');
 
 // The declared inputs: every package.json whose content decides what generateImportMap/
