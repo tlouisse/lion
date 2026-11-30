@@ -18,7 +18,11 @@ const packageMap = {
 describe('host: vendored urls', () => {
   it('rewrites the package root to the name-keyed layout the vendoring writes', () => {
     assert.equal(
-      toVendoredUrl('packages-node/nodejs-helpers/src/index.js', '@lion/nodejs-helpers', assetsOrigin),
+      toVendoredUrl(
+        'packages-node/nodejs-helpers/src/index.js',
+        '@lion/nodejs-helpers',
+        assetsOrigin,
+      ),
       'https://lion.js.org/deps/@lion/nodejs-helpers/src/index.js',
     );
     assert.equal(
@@ -42,7 +46,10 @@ describe('host: vendored urls', () => {
 describe('host: fence policy', () => {
   it('names the origin without a path, allows wasm but not js eval', () => {
     const policy = getFencePolicy(assetsOrigin);
-    assert.match(policy, /script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https:\/\/lion\.js\.org/);
+    assert.match(
+      policy,
+      /script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https:\/\/lion\.js\.org/,
+    );
     assert.match(policy, /connect-src blob:/);
     assert.match(policy, /default-src 'none'/);
     // `'wasm-unsafe-eval'` contains the substring, so the check is on the tokens.
@@ -61,7 +68,10 @@ describe('host: import map for the fence', () => {
       imports['@lion/nodejs-helpers'],
       'https://lion.js.org/deps/@lion/nodejs-helpers/src/index.js',
     );
-    assert.equal(imports['prettier/standalone.js'], 'https://lion.js.org/deps/prettier/standalone.js');
+    assert.equal(
+      imports['prettier/standalone.js'],
+      'https://lion.js.org/deps/prettier/standalone.js',
+    );
   });
 
   it('adds a shim for every builtin, in both specifier forms', () => {
@@ -82,10 +92,7 @@ describe('host: import map for the fence', () => {
       },
       assetsOrigin,
     );
-    assert.equal(
-      imports['@babel/parser'],
-      'https://lion.js.org/deps/@babel/parser/lib/index.js',
-    );
+    assert.equal(imports['@babel/parser'], 'https://lion.js.org/deps/@babel/parser/lib/index.js');
   });
 
   it('does not let the package.json entry override one from the export map', () => {
@@ -105,6 +112,55 @@ describe('host: import map for the fence', () => {
     };
     const { imports } = buildFenceImportMap(hostile, assetsOrigin);
     assert.equal(imports.fs, 'https://lion.js.org/fs.js');
+  });
+
+  it('has no scopes key at all when no importMapScopes is given', () => {
+    const result = buildFenceImportMap(packageMap, assetsOrigin);
+    assert.equal('scopes' in result, false);
+  });
+
+  it('turns importMapScopes into a native-shaped scopes entry, specifier-keyed like imports', () => {
+    const withScopes = {
+      ...packageMap,
+      importMapScopes: {
+        '/server/': {
+          'lit-html': { './is-server.js': 'node_modules/lit-html/node/is-server.js' },
+        },
+      },
+    };
+    const { imports, scopes } = buildFenceImportMap(withScopes, assetsOrigin);
+    // the default (unscoped) resolution is untouched
+    assert.equal(
+      imports['@lion/nodejs-helpers'],
+      'https://lion.js.org/deps/@lion/nodejs-helpers/src/index.js',
+    );
+    assert.deepEqual(scopes, {
+      '/server/': {
+        'lit-html/is-server.js': 'https://lion.js.org/deps/lit-html/node/is-server.js',
+      },
+    });
+  });
+
+  it('drops an empty scope entry instead of emitting scopes: {}', () => {
+    const { scopes } = buildFenceImportMap(
+      { ...packageMap, importMapScopes: { '/server/': {} } },
+      assetsOrigin,
+    );
+    assert.equal(scopes, undefined);
+  });
+
+  it('leaves child_process unresolved by default (useKernel off)', () => {
+    const { imports } = buildFenceImportMap(packageMap, assetsOrigin);
+    assert.equal(imports.child_process, undefined);
+    assert.equal(imports['node:child_process'], undefined);
+  });
+
+  it('resolves child_process to the kernel shim when useKernel is on', () => {
+    const { imports } = buildFenceImportMap(packageMap, assetsOrigin, assetsOrigin, {
+      useKernel: true,
+    });
+    assert.equal(imports.child_process, 'https://lion.js.org/kernel/child-process.js');
+    assert.equal(imports['node:child_process'], 'https://lion.js.org/kernel/child-process.js');
   });
 });
 

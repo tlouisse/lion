@@ -48,7 +48,10 @@ describe('shims: fs', () => {
   it('offers the promises api with the same semantics', async () => {
     await fs.promises.writeFile('/async/file.txt', 'async');
     assert.equal(await fs.promises.readFile('/async/file.txt', 'utf8'), 'async');
-    await assert.rejects(fs.promises.readFile('/async/missing.txt'), error => error.code === 'ENOENT');
+    await assert.rejects(
+      fs.promises.readFile('/async/missing.txt'),
+      error => error.code === 'ENOENT',
+    );
   });
 
   it('makes a temp dir and follows chdir for relative paths', () => {
@@ -145,8 +148,8 @@ describe('shims: registry', () => {
     assert.equal(entries['node:fs'], 'https://host/shims/fs.js');
     assert.equal(entries['fs/promises'], 'https://host/shims/fs-promises.js');
     assert.equal(entries['node:fs/promises'], 'https://host/shims/fs-promises.js');
-    // Nine shims, each mapped in the bare and the `node:` form.
-    assert.equal(Object.keys(entries).length, 18);
+    // Ten shims, each mapped in the bare and the `node:` form.
+    assert.equal(Object.keys(entries).length, 20);
   });
 
   it('reports what is covered, partial and impossible, without overlap', () => {
@@ -156,7 +159,11 @@ describe('shims: registry', () => {
     for (const name of ['child_process', 'vm', 'net']) {
       assert.equal(report.uncovered.includes(name), true, `${name} should be reported uncovered`);
     }
-    assert.equal(report.uncovered.includes('worker_threads'), false, 'worker_threads is no longer uncovered');
+    assert.equal(
+      report.uncovered.includes('worker_threads'),
+      false,
+      'worker_threads is no longer uncovered',
+    );
     assert.ok(
       report.partial.some(entry => entry.startsWith('worker_threads: ')),
       'worker_threads should be reported partial, with its limits',
@@ -169,5 +176,31 @@ describe('shims: registry', () => {
       );
     }
     assert.match(report.uncoveredReason, /real runtime/);
+  });
+
+  it('leaves child_process out of the map by default (useKernel off)', () => {
+    const entries = getShimImportMapEntries('https://host/shims/');
+    assert.equal(entries.child_process, undefined);
+  });
+
+  it('adds child_process to the map when useKernel is on, pointing at the kernel file', () => {
+    const entries = getShimImportMapEntries('https://host/shims/', { useKernel: true });
+    assert.equal(entries.child_process, 'https://host/shims/kernel/child-process.js');
+    assert.equal(entries['node:child_process'], 'https://host/shims/kernel/child-process.js');
+  });
+
+  it('moves child_process from uncovered to partial when useKernel is on', () => {
+    const withoutKernel = getCompatibilityReport();
+    assert.equal(withoutKernel.uncovered.includes('child_process'), true);
+
+    const withKernel = getCompatibilityReport({ useKernel: true });
+    assert.equal(withKernel.uncovered.includes('child_process'), false);
+    assert.ok(
+      withKernel.partial.some(entry => entry.startsWith('child_process: ')),
+      'child_process should be reported partial, with its limits',
+    );
+    // vm and net are not kernel-backed - opting in to the kernel does not silently claim them too.
+    assert.equal(withKernel.uncovered.includes('vm'), true);
+    assert.equal(withKernel.uncovered.includes('net'), true);
   });
 });

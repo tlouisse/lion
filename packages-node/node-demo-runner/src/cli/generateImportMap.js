@@ -24,7 +24,10 @@ import path from 'node:path';
 // N.B. a relative hop into the sibling package, because the workspace link for `@lion/playground` is
 // set up by an install this worktree has not run; it becomes `@lion/playground/src/node/...` once the
 // dependency is declared and linked.
-import { createImportMap } from '../../../lion-playground/src/node/createImportMap.js';
+import {
+  createImportMap,
+  diffImportMapsForServerScope,
+} from '@lion/playground/src/node/createImportMap.js';
 
 /**
  * @param {string} name
@@ -110,8 +113,10 @@ function listJsFiles(root) {
   const out = [];
   /** @param {string} dir */
   const walk = dir => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'node_modules' || entry.name === 'test' || entry.name === 'tests') continue;
+    const entries = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter(entry => !['node_modules', 'test', 'tests'].includes(entry.name));
+    for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (entry.name.endsWith('.js')) out.push(full);
@@ -129,6 +134,13 @@ async function main() {
 
   /** @type {Record<string, {[exposed: string]: string}>} */
   const importMapPerPackage = {};
+  // A second pass over the SAME packages, resolved with nodeResolveMode: 'node' instead of the
+  // default (browser-oriented) one - the only entries that end up differing are a package's own
+  // dual-conditioned exports (`{ "browser": {...}, "node": {...} }`, e.g. lit-html/is-server.js). The
+  // diff against the map above becomes `importMapScopes.js` below - a `scopes` entry for server-side
+  // code, generic across every vendored package, not a hand-picked list of files to redirect.
+  /** @type {Record<string, {[exposed: string]: string}>} */
+  const importMapPerPackageServer = {};
 
   for (const pkgRootPath of packages) {
     const pkgJson = JSON.parse(fs.readFileSync(path.join(pkgRootPath, 'package.json'), 'utf8'));
@@ -149,6 +161,15 @@ async function main() {
     for (const name of names) {
       importMapPerPackage[name] = { ...importMapPerPackage[name], ...map[name] };
     }
+
+    const serverMap = await createImportMap([pkgRootPath], {
+      packagesToTraceDepsFor,
+      cwd: process.cwd(),
+      nodeResolveMode: 'node',
+    });
+    for (const name of Object.keys(serverMap)) {
+      importMapPerPackageServer[name] = { ...importMapPerPackageServer[name], ...serverMap[name] };
+    }
   }
 
   await fs.promises.mkdir(destination, { recursive: true });
@@ -168,9 +189,17 @@ async function main() {
           .split(/[,\s]+/)
           .filter(Boolean);
   if (exposeArg !== -1) {
-    for (const pkgRootPath of packages) {
+    const exposedPackages =
+      exposeNames && exposeNames.length > 0
+        ? packages.filter(pkgRootPath => {
+            const pkgJson = JSON.parse(
+              fs.readFileSync(path.join(pkgRootPath, 'package.json'), 'utf8'),
+            );
+            return exposeNames.includes(pkgJson.name);
+          })
+        : packages;
+    for (const pkgRootPath of exposedPackages) {
       const pkgJson = JSON.parse(fs.readFileSync(path.join(pkgRootPath, 'package.json'), 'utf8'));
-      if (exposeNames && exposeNames.length > 0 && !exposeNames.includes(pkgJson.name)) continue;
       const entries = importMapPerPackage[pkgJson.name] || {};
       for (const file of listJsFiles(pkgRootPath)) {
         const repoRelative = `${pkgRootPath}/${path.relative(pkgRootPath, file)}`;
@@ -188,7 +217,10 @@ async function main() {
   // tracing (see --deps) end up as one map. Without it the file is written fresh.
   if (process.argv.includes('--merge') && fs.existsSync(file)) {
     const current = JSON.parse(
-      fs.readFileSync(file, 'utf8').replace(/^export default\s*/, '').replace(/;\s*$/, ''),
+      fs
+        .readFileSync(file, 'utf8')
+        .replace(/^export default\s*/, '')
+        .replace(/;\s*$/, ''),
     );
     for (const [packageName, entries] of Object.entries(current)) {
       importMapPerPackage[packageName] = { ...entries, ...importMapPerPackage[packageName] };
@@ -206,29 +238,66 @@ async function main() {
     // A package can end up with no entries at all (its export map resolved to nothing usable), and then there
     // is no path to read a main from — skip it instead of crashing on the undefined value.
     const firstPath = Object.values(entries)[0];
-    if (!firstPath) continue;
-    const main = findPackageMain(firstPath, packageName);
-    if (main) packageMains[packageName] = main;
+    const resolvedMain = firstPath ? findPackageMain(firstPath, packageName) : undefined;
+    if (resolvedMain) packageMains[packageName] = resolvedMain;
   }
   const mainsFile = path.join(destination, 'packageMains.js');
   /** @type {Record<string, string>} */
   let allMains = packageMains;
   if (process.argv.includes('--merge') && fs.existsSync(mainsFile)) {
     const current = JSON.parse(
-      fs.readFileSync(mainsFile, 'utf8').replace(/^export default\s*/, '').replace(/;\s*$/, ''),
+      fs
+        .readFileSync(mainsFile, 'utf8')
+        .replace(/^export default\s*/, '')
+        .replace(/;\s*$/, ''),
     );
     allMains = { ...current, ...packageMains };
   }
   await fs.promises.writeFile(mainsFile, `export default ${JSON.stringify(allMains, null, 2)};\n`);
 
+  // Server scope: the generic diff between the default-resolved map above and a 'node'-resolved pass
+  // over the same packages — seeds the `/server/` scopes entry in host.js's buildFenceImportMap, so
+  // server-destined code (not client code) gets each package's node-conditioned files where it has
+  // any, with no Vite/bundler SSR-condition feature involved and no per-package hand-picking here.
+  const importMapScopes = {
+    '/server/': diffImportMapsForServerScope(importMapPerPackage, importMapPerPackageServer),
+  };
+  const scopesFile = path.join(destination, 'importMapScopes.js');
+  if (process.argv.includes('--merge') && fs.existsSync(scopesFile)) {
+    const current = JSON.parse(
+      fs
+        .readFileSync(scopesFile, 'utf8')
+        .replace(/^export default\s*/, '')
+        .replace(/;\s*$/, ''),
+    );
+    for (const [scope, entriesPerPackage] of Object.entries(current)) {
+      for (const [packageName, entries] of Object.entries(entriesPerPackage)) {
+        importMapScopes[scope] = importMapScopes[scope] || {};
+        importMapScopes[scope][packageName] = {
+          ...entries,
+          ...importMapScopes[scope][packageName],
+        };
+      }
+    }
+  }
+  await fs.promises.writeFile(
+    scopesFile,
+    `export default ${JSON.stringify(importMapScopes, null, 2)};\n`,
+  );
+
   const total = Object.values(importMapPerPackage).reduce(
+    (sum, entries) => sum + Object.keys(entries).length,
+    0,
+  );
+  const scopedTotal = Object.values(importMapScopes['/server/']).reduce(
     (sum, entries) => sum + Object.keys(entries).length,
     0,
   );
   // eslint-disable-next-line no-console
   console.log(
     `wrote ${file}: ${Object.keys(importMapPerPackage).length} packages, ${total} entries\n` +
-      `wrote ${mainsFile}: ${Object.keys(packageMains).length} bare specifiers`,
+      `wrote ${mainsFile}: ${Object.keys(packageMains).length} bare specifiers\n` +
+      `wrote ${scopesFile}: ${Object.keys(importMapScopes['/server/']).length} packages, ${scopedTotal} server-scoped entries`,
   );
 }
 
