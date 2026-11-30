@@ -14,7 +14,8 @@
 //  - `ssr`: the same harness runs `server/render.js`, puts its response in the document, and `client/hydrate.js`
 //    takes over. Before anything runs, client/ is checked for imports a browser cannot have (Node builtins, server/).
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import TopNav from '../components/TopNav.astro';
 import ThemeInit from '../components/ThemeInit.astro';
 
@@ -22,20 +23,44 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
 const sandboxBaseUrl =
   process.env.PLAYGROUND_SANDBOX_BASE_URL || `${base}lion-playground/playground-elements`;
 
-// The two scoped-custom-element-registry polyfills the "scoped" modes demo, read at build time so
+// The three scoped-custom-element-registry polyfills the "scoped" modes demo, read at build time so
 // their raw (minified, third-party) text never has to survive being typed into a template literal
 // in the client script below - see the `<script type="application/json">` tags near the body's end,
-// and `scopedPolyfillSources` in the client script that reads them. Both are vendored under
-// portal/public (spec 0.x is on npm as @webcomponents/scoped-custom-element-registry; spec 1.x is
-// the redesign from poc/scoped-registry-spec-v1, not yet on npm - see that branch's
-// packages/ui/components/core/test/scoped-registry-v1/README for how it was built).
-const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+// and `scopedPolyfillSources` in the client script that reads them.
+// `process.cwd()` is `portal/` for both `astro dev` and `astro build` (both run from there) -
+// unlike `import.meta.url`, which moves once the build bundles this file into `.astro/.prerender/
+// chunks/`, silently changing the relative depth to the repo root (measured: a build-only ENOENT
+// on these two files, 'portal//portal/public/...' - the double 'portal' segment is that bug).
+const repoRoot = path.resolve(process.cwd(), '..');
+// Spec 0.x: resolved straight out of its real npm package (already a `portal/package.json`
+// devDependency) rather than from a committed byte-for-byte copy under node-demo-assets/ - that copy
+// used to exist and had to be kept in sync by hand; `npm update` already keeps node_modules current,
+// so there is nothing left to vendor here.
+const require = createRequire(import.meta.url);
 const scopedPolyfillV0 = readFileSync(
-  `${repoRoot}/portal/public/lion-playground-node-demo/scoped-registry-v0.min.js`,
+  require.resolve('@webcomponents/scoped-custom-element-registry'),
   'utf8',
 );
 const scopedPolyfillV1 = readFileSync(
-  `${repoRoot}/portal/public/lion-playground-node-demo/scoped-registry-v1.min.js`,
+  `${repoRoot}/portal/node-demo-assets/scoped-registry-v1.min.js`,
+  'utf8',
+);
+// The patch is small on purpose - the gap it closes was found by reading the 1.x polyfill's own source
+// (see packages-node/scoped-registry-hybrid-polyfill/README.md): `attachShadow` already aliases 0.x
+// `registry`/`customElements` to `customElementRegistry`, `importNode`/`createElement`/`createElementNS`
+// did not. Built from packages-node/scoped-registry-hybrid-polyfill - `npm run build` there, then copy -
+// not generated at page-build time, so this read is the same as the two above: vendored, not regenerated.
+const scopedPolyfillHybrid = readFileSync(
+  `${repoRoot}/portal/node-demo-assets/scoped-registry-hybrid.min.js`,
+  'utf8',
+);
+// Same vendoring rule as above: built from packages-node/scoped-registry-hybrid-polyfill's own
+// src/hydrate-declarative-registries.js, copied here, not regenerated at page-build time. Makes
+// hydration-under-the-polyfill actually resolve the right class per host (see that file's own header
+// comment for why a plain detach+reattach of the existing nodes measurably does not work, and why
+// re-parsing via `shadow.innerHTML` does).
+const scopedHydrateDeclarativeRegistries = readFileSync(
+  `${repoRoot}/portal/node-demo-assets/hydrate-declarative-registries.js`,
   'utf8',
 );
 ---
@@ -122,8 +147,12 @@ const scopedPolyfillV1 = readFileSync(
             <div class="tab-scroller">
               <lion-tabs id="open-files"></lion-tabs>
             </div>
-            <playground-project id="project" sandbox-base-url={sandboxBaseUrl}></playground-project>
+            <playground-project id="project" sandbox-base-url={sandboxBaseUrl} cdn-base-url={`${base}deps`}></playground-project>
             <playground-file-editor id="editor"></playground-file-editor>
+            {/* What a run wrote (see `generatedFiles` in the script), shown without going through
+                `project.config` - see the long comment in the message listener for why that reassignment
+                is off the table for this. Plain, read-only, swapped in for `#editor` by `openFile`. */}
+            <pre id="generated-view" hidden></pre>
           </div>
           <h2 slot="invoker" class="part-head" data-part="preview">
             <span class="part-trigger"><span class="material-symbols-outlined" aria-hidden="true">smartphone</span><span class="part-label">preview</span></span>
@@ -193,6 +222,8 @@ const scopedPolyfillV1 = readFileSync(
 
     <script type="application/json" id="scoped-polyfill-v0" set:html={JSON.stringify(scopedPolyfillV0)} />
     <script type="application/json" id="scoped-polyfill-v1" set:html={JSON.stringify(scopedPolyfillV1)} />
+    <script type="application/json" id="scoped-polyfill-hybrid" set:html={JSON.stringify(scopedPolyfillHybrid)} />
+    <script type="application/json" id="scoped-hydrate-declarative-registries" set:html={JSON.stringify(scopedHydrateDeclarativeRegistries)} />
     <script>
       import 'playground-elements/playground-project.js';
       import 'playground-elements/playground-file-editor.js';
@@ -273,11 +304,30 @@ const scopedPolyfillV1 = readFileSync(
       // disclosure — and not as a second row of tabs. Lion's menu system makes a folder row the invoker of the group
       // after it but does not open or close it here (its disclosure wiring is not in this mixin), so the page owns
       // that: `aria-expanded` on the row, `hidden` on the group.
-      const sides = { client: ['web', 'in the browser'], server: ['dns', 'on the server'] };
+      const sides = {
+        client: ['web', 'in the browser'],
+        server: ['dns', 'on the server'],
+      };
+      // Repo-authored, but external to *this* demo: the polyfills are third-party (or, for the hybrid one,
+      // this repo's own packages-node/scoped-registry-hybrid-polyfill, which is what it is built from).
+      // `client/core-scoped-elements.js` is deliberately NOT in this map: `NextScopedElementsMixin` is the
+      // one new thing this demo actually proposes, authored under `client/` because it has nowhere
+      // upstream to live yet - `CurrentScopedElementsMixin`, by contrast, really is external (it comes
+      // straight from `@open-wc/scoped-elements`, picked up automatically by the node_modules dependency
+      // scan below, no entry needed here). Whichever mode (transitively) pulls a mapped file in shows it
+      // filed under `client/node_modules/<origin>` - nested under `client`, not a separate top-level
+      // folder, because every one of them is a client-side import (the browser loads the polyfill, not
+      // the server) - the files still exist at their real path (`data-file` below still names it, so
+      // opening one still works), only where the tree *shows* them changes.
+      const externalOrigin = {
+        'client/polyfill-v0.js': 'client/node_modules/@webcomponents/scoped-custom-element-registry',
+        'client/polyfill-v1-forced.js': 'client/node_modules/@lion/scoped-registry-v1-polyfill (poc/scoped-registry-spec-v1)',
+        'client/polyfill-hybrid-forced.js': 'client/node_modules/@lion/scoped-registry-hybrid-polyfill',
+      };
       const renderTree = (mount, files) => {
         const root = { children: new Map() };
         for (const name of Object.keys(files)) {
-          const parts = name.split('/');
+          const parts = (externalOrigin[name] ?? name).split('/');
           let node = root;
           parts.forEach((part, index) => {
             if (!node.children.has(part)) node.children.set(part, { children: new Map() });
@@ -285,6 +335,18 @@ const scopedPolyfillV1 = readFileSync(
             if (index === parts.length - 1) node.file = name;
           });
         }
+        // Every run posts its own output back through here a second time (see the message listener's
+        // `renderTree` call, which injects `client/response.html` into an already-rendered tree) - a full
+        // rebuild with no memory of what was open before it looked, from outside, like a folder you just
+        // closed springing back open on its own. `data-path` is what a folder is keyed by across rebuilds
+        // (its real project/tree path never collides - two different folders are never the same path), so
+        // collapsed states survive being rebuilt instead of resetting to the hardcoded default every time.
+        const previouslyOpen = new Map(
+          Array.from(mount.querySelectorAll?.('[data-folder]') ?? []).map(item => [
+            item.dataset.path,
+            item.getAttribute('aria-expanded') === 'true',
+          ]),
+        );
         const next = document.createElement('demo-tree');
         next.id = mount.id;
         const treeItem = (parent, name, iconName) => {
@@ -297,42 +359,92 @@ const scopedPolyfillV1 = readFileSync(
           parent.appendChild(item);
           return item;
         };
-        const folder = (parent, name, node, depth) => {
+        const folder = (parent, name, node, depth, path) => {
           const side = depth === 0 ? sides[name] : undefined;
-          const item = treeItem(parent, name, side ? side[0] : 'folder_open');
+          const isExternalFolder = name === 'node_modules';
+          const item = treeItem(parent, name, side ? side[0] : isExternalFolder ? 'folder_zip' : 'folder_open');
           item.dataset.folder = '';
-          item.setAttribute('aria-expanded', 'true');
+          item.dataset.path = path;
+          // `node_modules` folds shut by default (everything else opens by default) - it is the one folder
+          // whose contents are never what the demo itself is about, so starting collapsed keeps attention on
+          // the demo's own files; `previouslyOpen` still wins once the user has actually opened one, same as
+          // any other folder across a rebuild.
+          const open = previouslyOpen.has(path) ? previouslyOpen.get(path) : !isExternalFolder;
+          item.setAttribute('aria-expanded', String(open));
           if (side) {
             item.dataset.side = name;
             const hint = document.createElement('span');
             hint.className = 'tree-hint';
             hint.textContent = side[1];
             item.append(hint);
+          } else if (isExternalFolder) {
+            const hint = document.createElement('span');
+            hint.className = 'tree-hint';
+            hint.textContent = 'external dependency';
+            item.append(hint);
           }
+          if (!side && !isExternalFolder && !open) item.querySelector('.material-symbols-outlined').textContent = 'folder';
           const group = document.createElement('demo-tree');
-          append(group, node, depth + 1);
+          group.hidden = !open;
+          // The whole subtree, not file by file: `node_modules`, wherever it is nested (`client/node_modules`,
+          // `server/node_modules`), and everything under it is external, so one `data-external` on its own
+          // row and its own group - opacity inherits visually - greys all of it in one place, rather than
+          // each readonly check below having to also remember to dim its row.
+          if (isExternalFolder) {
+            item.dataset.external = '';
+            group.dataset.external = '';
+          }
+          append(group, node, depth + 1, path);
           parent.appendChild(group);
           item.addEventListener('click', () => {
-            const open = item.getAttribute('aria-expanded') !== 'true';
-            item.setAttribute('aria-expanded', String(open));
-            if (!side) item.querySelector('.material-symbols-outlined').textContent = open ? 'folder_open' : 'folder';
-            group.hidden = !open;
+            const nowOpen = item.getAttribute('aria-expanded') !== 'true';
+            item.setAttribute('aria-expanded', String(nowOpen));
+            if (!side) item.querySelector('.material-symbols-outlined').textContent = nowOpen ? 'folder_open' : 'folder';
+            group.hidden = !nowOpen;
           });
         };
-        function append(parent, node, depth) {
+        function append(parent, node, depth, path) {
           for (const [part, child] of node.children) {
             if (child.file) {
-              const item = treeItem(parent, part, iconForFile(part));
+              // node_modules/* has two kinds of child, both readonly: a vendored package file (see
+              // `depsEntries` in `applyMode`) has no `project.config.files` entry behind it - its real bytes
+              // are served by the dev server's own `/deps/*` middleware - so opening one fetches that url and
+              // shows the real source through the same read-only `#generated-view` a run's own output uses
+              // (see `openFile`'s `packageFileUrlFor` branch); a path from `externalOrigin` (just above) *is*
+              // a real project file, re-parented here only in the tree, and opens exactly like any other file.
+              const isPackageName = !(child.file in externalOrigin) && /(^|\/)node_modules\//.test(child.file);
+              const isExternal = child.file in externalOrigin;
+              const isReadonly = isPackageName || isExternal || readonlyFiles.has(child.file);
+              // Read-only files get the lock as their only icon, not the lock stacked on top of the usual
+              // file-type one - two icons on a dimmed row read as noise, and the lock alone already answers
+              // the one question a greyed-out row raises ("why can't I edit this").
+              const item = treeItem(parent, part, isReadonly ? 'lock' : iconForFile(part));
               item.dataset.file = child.file;
-              item.addEventListener('click', () => {
-                openFile(child.file);
-              });
+              if (isPackageName) {
+                item.dataset.readonly = '';
+                item.title = `${part}: fetched from node_modules, read-only`;
+                item.addEventListener('click', () => {
+                  openFile(child.file);
+                });
+              } else if (isExternal || readonlyFiles.has(child.file)) {
+                item.dataset.readonly = '';
+                item.title = isExternal
+                  ? `${child.file}: shown here because it is external to this demo, not because it is uneditable`
+                  : `${child.file} (read-only: regenerated on the next run)`;
+                item.addEventListener('click', () => {
+                  openFile(child.file);
+                });
+              } else {
+                item.addEventListener('click', () => {
+                  openFile(child.file);
+                });
+              }
             } else if (child.children.size) {
-              folder(parent, part, child, depth);
+              folder(parent, part, child, depth, path ? `${path}/${part}` : part);
             }
           }
         }
-        append(next, root, 0);
+        append(next, root, 0, '');
         mount.replaceWith(next);
         return next;
       };
@@ -386,6 +498,12 @@ const scopedPolyfillV1 = readFileSync(
           });
           tab.append(label, close);
           withIcon(tab, iconForFile(name));
+          // Generated/readonly, visually: the same test the tree's lock icon uses below (see `isReadonlyFile`),
+          // so a tab and its tree row agree without a second source of truth for "is this editable".
+          if (isReadonlyFile(name)) {
+            tab.dataset.readonly = '';
+            tab.title = readonlyFiles.has(name) ? `${name} (read-only: regenerated on the next run)` : `${name} (read-only)`;
+          }
           tab.addEventListener('dragstart', event => {
             draggedFile = name;
             tab.classList.add('dragging');
@@ -433,6 +551,12 @@ const scopedPolyfillV1 = readFileSync(
         });
         openFilesBar.selectedIndex = Math.max(0, openFiles.indexOf(activeFile));
         requestAnimationFrame(updateTabOverflow);
+        // Generated output (see the message listener that fills `readonlyFiles`) is served, not authored - an
+        // edit to it survives only until the next run overwrites it, so the editor refuses it outright rather
+        // than accept a change that quietly disappears. `playground-file-editor` has one `readonly` switch
+        // for the whole editor, not per file, which is exactly what toggling it on every active-file change
+        // gives: on while reading/editing none of the readonly files leaves nothing else to maintain.
+        editor.readonly = readonlyFiles.has(activeFile);
         // The tree marks the open file as well, so the two never disagree about what is being edited.
         for (const item of fileTree.querySelectorAll('[role="treeitem"][data-file]')) {
           if (item.dataset.file === activeFile) item.setAttribute('aria-current', 'true');
@@ -440,10 +564,101 @@ const scopedPolyfillV1 = readFileSync(
         }
       };
 
+      // Pretty-printed and lightly syntax-highlighted, not a wall of the one line `writeFileSync` wrote: a
+      // declarative-shadow-DOM response is dense (nested `<template shadowrootmode>` tags, no original
+      // line breaks at all), and reading "is this the hybrid host's markup or the current host's" was a
+      // scroll-and-squint exercise without structure or colour to anchor on.
+      const htmlVoidElements = new Set(
+        'area base br col embed hr img input link meta param source track wbr'.split(' '),
+      );
+      const prettyPrintHtml = html => {
+        const tokens = html.match(/<!--[\s\S]*?-->|<\/?[a-zA-Z][^>]*>|[^<]+/g) ?? [];
+        const lines = [];
+        let depth = 0;
+        for (const token of tokens) {
+          if (/^<!--/.test(token)) {
+            lines.push({ depth, text: token.trim() });
+            continue;
+          }
+          const closeMatch = token.match(/^<\/([a-zA-Z][\w-]*)/);
+          if (closeMatch) {
+            depth = Math.max(0, depth - 1);
+            lines.push({ depth, text: token.trim() });
+            continue;
+          }
+          const openMatch = token.match(/^<([a-zA-Z][\w-]*)/);
+          if (openMatch) {
+            lines.push({ depth, text: token.trim() });
+            const selfClosing = /\/>\s*$/.test(token) || htmlVoidElements.has(openMatch[1].toLowerCase());
+            if (!selfClosing) depth += 1;
+            continue;
+          }
+          const text = token.trim();
+          if (text) lines.push({ depth, text });
+        }
+        return lines.map(({ depth: lineDepth, text }) => '  '.repeat(lineDepth) + text).join('\n');
+      };
+      const escapeHtml = text =>
+        text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+      // One pass over the already pretty-printed text: a tag's own `<`/`>`/name/attributes get their own
+      // spans (and each attribute value its own, inside the tag's), everything else - text nodes, comments -
+      // is escaped and left alone. `generated-view`'s CSS (`.html-tag`, `.html-attr`, `.html-string`,
+      // `.html-comment`) is what actually colours these classes; this only decides which span gets which.
+      const highlightHtml = html =>
+        (html.match(/<!--[\s\S]*?-->|<\/?[a-zA-Z][^>]*>|[^<]+/g) ?? [])
+          .map(token => {
+            if (/^<!--/.test(token)) return `<span class="html-comment">${escapeHtml(token)}</span>`;
+            const tagMatch = token.match(/^(<\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?>)$/);
+            if (!tagMatch) return escapeHtml(token);
+            const [, open, name, attrs, close] = tagMatch;
+            const attrsHtml = attrs.replace(
+              /([\w-:]+)(\s*=\s*)("[^"]*"|'[^']*')/g,
+              (_match, attrName, equals, value) =>
+                `<span class="html-attr">${escapeHtml(attrName)}</span>${escapeHtml(equals)}<span class="html-string">${escapeHtml(value)}</span>`,
+            );
+            return `<span class="html-tag">${escapeHtml(open)}${escapeHtml(name)}</span>${attrsHtml}<span class="html-tag">${escapeHtml(close)}</span>`;
+          })
+          .join('');
+      const renderGeneratedContent = (name, text) => {
+        if (name.endsWith('.html')) generatedView.innerHTML = highlightHtml(prettyPrintHtml(text));
+        else generatedView.textContent = text;
+      };
+
+      const generatedView = document.querySelector('#generated-view');
       const openFile = name => {
         if (!openFiles.includes(name)) openFiles = [...openFiles, name];
         activeFile = name;
-        editor.filename = name;
+        // A run's output (see `generatedFiles`, filled by the message listener) never goes through
+        // `project.config`, so `<playground-file-editor>` has nothing to show for it; `#generated-view`
+        // is swapped in instead, and `#editor` is swapped back in for every other, real project file.
+        if (generatedFiles.has(name)) {
+          renderGeneratedContent(name, generatedFiles.get(name));
+          generatedView.hidden = false;
+          editor.hidden = true;
+        } else {
+          const depsUrl = packageFileUrlFor(name);
+          if (depsUrl) {
+            // Real source, fetched on first open and cached in `generatedFiles` from then on - the same
+            // `/deps/*` url the running demo itself loads this package through, so what opens here is
+            // exactly what it runs, not a second copy that could drift from it.
+            generatedView.textContent = `Loading ${depsUrl} …`;
+            generatedView.hidden = false;
+            editor.hidden = true;
+            fetch(depsUrl)
+              .then(response => (response.ok ? response.text() : Promise.reject(new Error(`${response.status} ${response.statusText}`))))
+              .then(text => {
+                generatedFiles.set(name, text);
+                if (activeFile === name) renderGeneratedContent(name, text);
+              })
+              .catch(error => {
+                if (activeFile === name) generatedView.textContent = `Could not load ${depsUrl}: ${error.message}`;
+              });
+          } else {
+            editor.filename = name;
+            generatedView.hidden = true;
+            editor.hidden = false;
+          }
+        }
         renderOpenFiles();
       };
 
@@ -578,6 +793,69 @@ const scopedPolyfillV1 = readFileSync(
       //  2. the server: its entry is imported by its served url, not as a blob, so its relative imports and
       //     `new URL('./worker.js', import.meta.url)` resolve the way they do under Node. It runs against the
       //     in-memory filesystem, seeded with the project's own files, with the project root as working directory;
+
+      /**
+       * Inlines a project file's static relative imports (`import ... from './x.js'`, including bare
+       * `import './x.js';`) so the result has none left — recursively, so a chain of relative imports collapses
+       * into one file. `new URL('./x.js', import.meta.url)` is untouched (not a static import), which is what
+       * the worker-threads demo above relies on.
+       *
+       * Why this exists: the entry and the hydrate step are both imported by their *served* url (not a blob —
+       * see the comment above), so a relative import inside them is a second request the browser's module
+       * resolver makes on its own, not one this page's code controls. Measured: that second request can fail
+       * with "Failed to fetch dynamically imported module", reported against the *outer* url, even though every
+       * file involved is served correctly on its own (fetched by hand from the same document: 200, the right
+       * `content-type`, the worker's own `Origin-Agent-Cluster` header proving it came from the file api, not the
+       * network). A file with zero relative imports left has nothing for that second request to go wrong on.
+       * @param {string} entryName
+       * @param {{[fileName: string]: string}} files
+       * @returns {string}
+       */
+      function inlineRelativeImports(entryName, files) {
+        const seen = new Set();
+        const dirOf = name => {
+          const i = name.lastIndexOf('/');
+          return i === -1 ? '' : name.slice(0, i);
+        };
+        const resolve = (fromName, relPath) => {
+          const parts = dirOf(fromName).split('/').filter(Boolean);
+          for (const segment of relPath.split('/')) {
+            if (segment === '.' || segment === '') continue;
+            if (segment === '..') parts.pop();
+            else parts.push(segment);
+          }
+          return parts.join('/');
+        };
+        // A relative import disappears into the inlined body; a bare-specifier one ('lit', '@lit-labs/ssr', 'fs')
+        // is kept, but collected here instead of left where it was — two bundled files importing the same
+        // binding from the same module (both `server/render.js` and the `client/app.js` it inlines import
+        // `html` from 'lit') would otherwise redeclare it, which a module rejects outright.
+        const bareImportsByModule = new Map();
+        const importLine =
+          /^import\s+(?:([\w*{}\s,]+)\s+from\s+)?(['"])((?:\.\.?\/)?[^'"]+)\2;?\s*$/gm;
+        const bundle = name => {
+          if (seen.has(name)) return '';
+          seen.add(name);
+          const source = files[name];
+          if (source == null) throw new Error(`inlineRelativeImports: ${entryName} needs missing file ${name}`);
+          return source.replace(importLine, (match, clause, _quote, specifier) => {
+            if (specifier.startsWith('./') || specifier.startsWith('../')) {
+              return bundle(resolve(name, specifier));
+            }
+            if (!bareImportsByModule.has(specifier)) bareImportsByModule.set(specifier, new Set());
+            if (clause) for (const binding of clause.trim().replace(/^\{|\}$/g, '').split(',').map(s => s.trim()).filter(Boolean)) {
+              bareImportsByModule.get(specifier).add(binding);
+            }
+            return '';
+          });
+        };
+        const body = bundle(entryName);
+        const hoisted = [...bareImportsByModule.entries()]
+          .map(([specifier, bindings]) => (bindings.size ? `import { ${[...bindings].join(', ')} } from '${specifier}';` : ''))
+          .filter(Boolean)
+          .join('\n');
+        return hoisted ? `${hoisted}\n${body}` : body;
+      }
       //  3. for ssr, the client: the server's response goes into the document and the client entry takes over, with
       //     its console reported as the browser's, not as the server's stdout.
       const bootSourceFor = ({ names, entry, hydrate, polyfill }) => `const checkBoundary = ${checkBoundary.toString()};
@@ -640,8 +918,22 @@ if (violations.length) {
 } else {
   // 2. The server. The engine is imported without a payload on the window, so it does not start itself; the
   // harness runs it and keeps the report, because for ssr the run is not over when the server is.
+  //
+  // The entry is served by its real url: its relative imports and \`new URL('./worker.js', import.meta.url)\`
+  // then resolve the way they do under Node, which the worker-threads demo needs. Measured limitation (hits
+  // every \`run.hydrate\` mode, including the pre-existing \`ssr\` one, not just scoped-elements): the service
+  // worker answers a plain \`fetch\` of an in-scope file correctly - 200, the right content-type, its own
+  // Origin-Agent-Cluster header - yet the *same* url given to \`import()\` fails with "Failed to fetch
+  // dynamically imported module", reproducibly, even with a fresh cache-busting query string on every one of
+  // three retries (ruling out the browser's documented "a failed dynamic import is cached forever" gap -
+  // https://github.com/whatwg/html/issues/6768 - since each attempt hit a url the module map had never seen).
+  // Something about how the worker answers a module-destination request specifically differs from how it
+  // answers a plain fetch of the same file; diagnosing that needs the Network panel's view of the raw
+  // response the module loader itself receives, which this page's own code cannot get at. Left as a known
+  // issue (see the scoped-elements note card) rather than patched here.
   const { runDemo } = await import(${JSON.stringify(engineUrl)});
-  const server = await runDemo({ payload: { entry: new URL(${JSON.stringify(entry)}, location.href).href, files } });
+  const entryUrl = new URL(${JSON.stringify(entry)}, location.href).href;
+  const server = await runDemo({ payload: { entry: entryUrl, files } });
   const log = server.log;
   let exitCode = server.exitCode;
 
@@ -675,6 +967,45 @@ if (violations.length) {
   report(log, exitCode, written);
 }
 `;
+
+      // The one place that turns a mode's (or a shared link's) plain files + optional run descriptor into
+      // what `<playground-project>` actually serves: the harness (`index.html`/`boot.js`) when there's a run,
+      // the import map stamped into every .html file (without which no bare specifier a demo imports
+      // resolves at all - a shared run-configured link regenerating its harness without this came back
+      // "Failed to resolve module specifier ..." for every bare import, looking unrelated to the cause),
+      // and the uniform `{filename, contentType, content, hidden}` wrapping every path above needs.
+      // `applyMode` and the #project=/#mode= share flow both called this; written once so a future harness
+      // change can't drift between the two the way the import-map step above already had.
+      const buildServedFiles = ({ files, run, importMap, visibleNames }) => {
+        const importMapScript = `<script type="importmap">${JSON.stringify(importMap).replace(/</g, '\\u003c')}<\/script>`;
+        const served = { ...files };
+        const harness = new Set();
+        if (run) {
+          if (run.entry) served[run.entry] = inlineRelativeImports(run.entry, files);
+          if (run.hydrate) served[run.hydrate] = inlineRelativeImports(run.hydrate, files);
+          served['index.html'] = '<script type="module" src="./boot.js"><\/script>\n';
+          served['boot.js'] = bootSourceFor({
+            names: visibleNames,
+            entry: run.entry,
+            hydrate: run.hydrate,
+            polyfill: run.polyfill,
+            useBlobEntry: run.useBlobEntry,
+          });
+          harness.add('index.html');
+          harness.add('boot.js');
+        }
+        return Object.fromEntries(
+          Object.entries(served).map(([fileName, content]) => [
+            fileName,
+            {
+              filename: fileName,
+              contentType: contentTypeFor(fileName),
+              content: fileName.endsWith('.html') ? `${importMapScript}\n${content}` : content,
+              ...(harness.has(fileName) ? { hidden: true } : {}),
+            },
+          ]),
+        );
+      };
 
       // The preview canvas, shared by all three modes. It renders somebody else's document, so it stays light, but
       // it is an off-white rather than a white so it sits in the dark shell instead of glaring out of it, and it has
@@ -842,90 +1173,47 @@ console.log('hydrated: the button in the page is a', document.querySelector('lio
       // has to survive being typed into a JS template literal here (see the comment on those tags).
       const scopedPolyfillV0 = JSON.parse(document.querySelector('#scoped-polyfill-v0').textContent);
       const scopedPolyfillV1 = JSON.parse(document.querySelector('#scoped-polyfill-v1').textContent);
+      const scopedPolyfillHybrid = JSON.parse(document.querySelector('#scoped-polyfill-hybrid').textContent);
+      const scopedHydrateDeclarativeRegistries = JSON.parse(
+        document.querySelector('#scoped-hydrate-declarative-registries').textContent,
+      );
       // The redesigned polyfill forces the spec 1.x code path even where the browser would otherwise
       // use its own native support or no scoped-registry support at all - the "force" flag has to be
       // set before the polyfill's own script runs, so it is one file, config then polyfill.
       const scopedPolyfillV1Forced = `window.CustomElementRegistryPolyfill = { force: true };\n${scopedPolyfillV1}`;
+      // Same force flag, ahead of the hybrid-patched build (packages-node/scoped-registry-hybrid-polyfill) -
+      // the 1.x polyfill with `importNode`/`createElement`/`createElementNS` given the same 0.x
+      // `registry`/`customElements` aliasing `attachShadow` already had (see that package's README for
+      // exactly which two lines of the 1.x polyfill's own source this closes the gap between).
+      const scopedPolyfillHybridForced = `window.CustomElementRegistryPolyfill = { force: true };\n${scopedPolyfillHybrid}`;
 
-      // The three ScopedElementsMixin SSR scenarios share one implementation file: an "old" mixin that
-      // only speaks the 0.x contract (what @open-wc/scoped-elements@3 - and today's published Lion
-      // ScopedElementsMixin - implement) and a "hybrid" one that detects which contract the loaded
-      // polyfill (or native support) implements and reuses a declarative shadow root instead of
-      // replacing it (the shape proposed on poc/scoped-registry-spec-v1's ScopedElementsMixinV4).
+      // The two ScopedElementsMixin SSR scenarios share one implementation file: "current" is `@open-wc/
+      // scoped-elements`'s own mixin (imported where it is used, not redefined here - see
+      // `scopedChildAndCurrentHost` below), the one that speaks only the 0.x contract and is what every
+      // published @lion/ui page runs today; `NextScopedElementsMixin` detects which contract the loaded
+      // polyfill (or native support) implements and reuses a declarative shadow root instead of replacing
+      // it (the shape proposed on poc/scoped-registry-spec-v1's ScopedElementsMixinV4) - it is the one new
+      // thing this file defines.
       const scopedElementsCore = `import { adoptStyles, isServer } from 'lit';
 
-export function withOldMixin(Base) {
-  return class extends Base {
-    static scopedElements;
-    static __registry;
-    get registry() { return this.constructor.__registry; }
-    set registry(value) { this.constructor.__registry = value; }
-    attachShadow(options) {
-      const { scopedElements } = this.constructor;
-      if (!this.registry) {
-        this.registry = new CustomElementRegistry();
-        for (const [tag, klass] of Object.entries(scopedElements ?? {})) this.registry.define(tag, klass);
-      }
-      return super.attachShadow({ ...options, customElements: this.registry, registry: this.registry });
-    }
-    createRenderRoot() {
-      const { shadowRootOptions, elementStyles } = this.constructor;
-      const root = this.attachShadow(shadowRootOptions ?? { mode: 'open' });
-      this.renderOptions.creationScope = root;
-      adoptStyles(root, elementStyles);
-      this.renderOptions.renderBefore ??= root.firstChild;
-      return root;
-    }
-  };
-}
-
-export const HASH_ATTRIBUTE = 'data-scoped-registry';
-
-export function registryHash(tagName, version) {
-  const input = tagName + '\\u0000' + version;
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < input.length; index += 1) {
-    hash ^= input.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return tagName + '-' + hash.toString(16).padStart(8, '0');
-}
-
-export function markupAttributes(hash) {
+// The three attributes the 1.x polyfill itself reads off a host to decide "this shadow root wants a
+// scoped registry" (it does not care about their values, only that they are present - confirmed against
+// its own vendored source, which checks for these three names and never reads a value out of any of them).
+// NextScopedElementsMixin stamps these on itself during attachShadow, so no app-level code has to know
+// this list exists at all, let alone repeat it in server/render.js on every host.
+function polyfillMarkerAttributes() {
   return {
-    [HASH_ATTRIBUTE]: hash,
     'polyfill-shadowrootcustomelementregistry': '',
     scopedcustomelementregistry: '',
     'polyfill-scopedcustomelementregistry': '',
   };
 }
 
-function pageRegistries() {
-  const globalScope = globalThis;
-  if (!globalScope.__scopedRegistryHydration) globalScope.__scopedRegistryHydration = new Map();
-  return globalScope.__scopedRegistryHydration;
-}
-export function registerScopedRegistry(hash, registry) {
-  pageRegistries().set(hash, registry);
-}
 export function claimScopedRegistry(root, registry) {
   if (!root || !registry || root.customElementRegistry) return false;
   if (typeof registry.initialize !== 'function') return false;
   registry.initialize(root);
   return true;
-}
-export function hydrateScopedRegistries(root = document) {
-  const registries = pageRegistries();
-  const claimed = [];
-  const unknown = [];
-  for (const host of root.querySelectorAll('[' + HASH_ATTRIBUTE + ']')) {
-    const hash = host.getAttribute(HASH_ATTRIBUTE);
-    const registry = registries.get(hash);
-    if (!registry) unknown.push(hash);
-    else if (claimScopedRegistry(host.shadowRoot, registry)) claimed.push(hash);
-  }
-  if (unknown.length) throw new Error('no registry registered for ' + unknown.join(', '));
-  return { claimed, unknown };
 }
 
 export function supportsScopedRegistryV0() {
@@ -953,7 +1241,7 @@ function scopedRegistryInit(registry) {
   return {};
 }
 
-export function withHybridMixin(Base) {
+export function NextScopedElementsMixin(Base) {
   return class extends Base {
     static scopedElements;
     static __registry;
@@ -961,9 +1249,45 @@ export function withHybridMixin(Base) {
     set registry(value) { this.constructor.__registry = value; }
     constructor(...args) {
       super(...args);
-      if (isServer) {
-        this.registry = customElements;
-        for (const [tag, klass] of Object.entries(this.constructor.scopedElements || {})) this.defineScopedElement(tag, klass);
+      // Not isServer: in @lit-labs/ssr's own browser-worker sandbox (this demo's "server" mode runs
+      // inside a worker shimmed to look enough like a browser for the ssr-dom-shim's own needs), lit's
+      // isServer reads false even while this constructor is running as part of an actual SSR render
+      // pass - there is no real Node process to detect. !this.shadowRoot is reliable either way: real
+      // SSR and this sandbox both construct a bare instance with no shadow root at all (nothing to
+      // upgrade), while a real browser hydrating an existing declarative shadow root already has one
+      // attached by the HTML parser *before* this constructor runs - that is the one case this must NOT
+      // run for, since attachShadow (below) claims that root through DSR-aware logic instead.
+      if (!this.shadowRoot && !this.registry) {
+        // Marks this host so a hydration-side polyfill workaround (see
+        // scoped-registry-hybrid-polyfill/src/hydrate-declarative-registries.js) can find it: a
+        // polyfill has no hook into the native HTML parser, so it cannot read back
+        // 'shadowrootcustomelementregistry' (the <template> attribute is gone by the time any JS runs) -
+        // it needs a marker that survives on the HOST element itself instead. setAttribute here runs
+        // during SSR (this branch only), so it is serialized out by @lit-labs/ssr's generic
+        // renderAttributes() like any other attribute - no renderer patch needed for this one.
+        this.setAttribute('data-scoped-registry-host', '');
+        // Per CLASS, not per instance: registry is backed by a static field (static __registry +
+        // this.constructor.__registry, above) - that was the design from the start, matching
+        // attachShadow's own "if (!this.registry)" guard below. Every instance of the SAME class shares
+        // one registry and pays the define()/finalize() cost exactly once; only a DIFFERENT class (a
+        // different package's own implementation under the same tag name, the actual two-packages case)
+        // needs its own. Omitting this guard - which an earlier revision of this constructor branch did -
+        // silently rebuilt a fresh registry, and redefined every scoped tag on it, on EVERY construction
+        // of the SAME class; harmless for a one-off demo card, wasteful for anything instantiated more than
+        // once.
+        this.registry = new CustomElementRegistry();
+        for (const [tag, klass] of Object.entries(this.constructor.scopedElements || {})) {
+          this.defineScopedElement(tag, klass);
+          // @lit-labs/ssr decides whether a hyphenated tag is a custom element AT ALL (the opcode it
+          // builds the first time it ever parses this template) by checking the GLOBAL registry at that
+          // one moment - it has no host, and so no scoped registry, to consult yet. A tag that is ONLY
+          // ever defined on a per-instance registry (immediately above) is therefore invisible to that
+          // check and renders as plain, unprocessed markup - no shadow root at all. Registering it
+          // globally too (first come, first served, same as before this patch) is what makes @lit-labs/ssr
+          // treat the tag as a custom element in the first place; which CLASS it actually resolves to
+          // per host is what the render-value.js patch (patches/@lit-labs+ssr+*.patch) decides instead.
+          if (!customElements.get(tag)) customElements.define(tag, klass);
+        }
       }
     }
     defineScopedElement(tagName, klass) {
@@ -973,9 +1297,14 @@ export function withHybridMixin(Base) {
       const { scopedElements } = this.constructor;
       const declarativeRoot = !isServer ? this.shadowRoot : null;
       if (declarativeRoot) {
+        // Hydration only ever supports v1: v0 (Chrome's original, long-dead experimental draft) never
+        // had declarative shadow DOM at all - there is no real browser combination of "v0 registry" +
+        // "DSD" to hydrate against, so there is nothing to keep working here. supportsScopedRegistry()
+        // (v0 || v1) stays for the NON-declarative branch below, which a v0 browser could still use for
+        // a freshly-created (non-hydrating) shadow root.
         const rootRegistry = declarativeRoot.customElementRegistry;
         if (rootRegistry) this.registry = rootRegistry;
-        else if (!this.registry) this.registry = supportsScopedRegistry() ? new CustomElementRegistry() : customElements;
+        else if (!this.registry) this.registry = supportsScopedRegistryV1() ? new CustomElementRegistry() : customElements;
         if (this.registry && !rootRegistry) claimScopedRegistry(declarativeRoot, this.registry);
         for (const [tag, klass] of Object.entries(scopedElements ?? {})) this.defineScopedElement(tag, klass);
         return declarativeRoot;
@@ -984,6 +1313,10 @@ export function withHybridMixin(Base) {
         this.registry = supportsScopedRegistry() ? new CustomElementRegistry() : customElements;
         for (const [tag, klass] of Object.entries(scopedElements ?? {})) this.defineScopedElement(tag, klass);
       }
+      // Stamped here, once, generically - not by server/render.js splicing a string onto markup it did not
+      // otherwise touch. Every host built with this mixin gets the polyfill markers on itself automatically,
+      // on the server, before the markup is ever serialized - an app importing the mixin gets this for free.
+      if (isServer) for (const [name, value] of Object.entries(polyfillMarkerAttributes())) this.setAttribute(name, value);
       return Element.prototype.attachShadow.call(this, { ...options, ...scopedRegistryInit(this.registry) });
     }
     createRenderRoot() {
@@ -1001,44 +1334,48 @@ export function withHybridMixin(Base) {
 }
 `;
 
-      const scopedChildAndOldHost = `import { LitElement, html } from 'lit';
-import { withOldMixin } from './core-scoped-elements.js';
+      // "Current" is literally `@open-wc/scoped-elements`'s own mixin - the one every published @lion/ui
+      // page runs today - imported here, not redefined: the whole point of scoped b/d is that this mixin is
+      // unmodified, so it has to be the real published one, not a local stand-in that could quietly drift
+      // from it.
+      const scopedChildAndCurrentHost = `import { LitElement, html } from 'lit';
+import { ScopedElementsMixin as CurrentScopedElementsMixin } from '@open-wc/scoped-elements/lit-element.js';
 
 export class ChildEl extends LitElement {
   render() { return html\`<span data-testid="child">child ok</span>\`; }
 }
-export class OldHostEl extends withOldMixin(LitElement) {
+export class CurrentHostEl extends CurrentScopedElementsMixin(LitElement) {
   static scopedElements = { 'demo-ssr-child': ChildEl };
-  render() { return html\`<div data-testid="host">old-mixin host: <demo-ssr-child></demo-ssr-child></div>\`; }
+  render() { return html\`<div data-testid="host">current (@open-wc/scoped-elements) host: <demo-ssr-child></demo-ssr-child></div>\`; }
 }
 customElements.define('demo-ssr-child', ChildEl);
-customElements.define('demo-ssr-old-host', OldHostEl);
+customElements.define('demo-ssr-current-host', CurrentHostEl);
 `;
 
-      const scopedOldHostRender = `import { render } from '@lit-labs/ssr';
+      const scopedCurrentHostRender = `import { render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
 import { writeFileSync } from 'fs';
 import '../client/app.js';
 
-const markup = await collectResult(render(html\`<demo-ssr-old-host></demo-ssr-old-host>\`));
+const markup = await collectResult(render(html\`<demo-ssr-current-host></demo-ssr-current-host>\`));
 console.log('rendered', markup.length, 'characters of declarative-shadow-DOM markup:');
 console.log(markup);
 writeFileSync('response.html', markup);
 `;
 
-      const scopedOldHostHydrate = `await customElements.whenDefined('demo-ssr-old-host');
-const host = document.querySelector('demo-ssr-old-host');
+      const scopedCurrentHostHydrate = `await customElements.whenDefined('demo-ssr-current-host');
+const host = document.querySelector('demo-ssr-current-host');
 console.log(
-  'old-mixin host, after the platform upgraded it: shadow content is',
+  'current (@open-wc/scoped-elements) host, after the platform upgraded it: shadow content is',
   host.shadowRoot ? JSON.stringify(host.shadowRoot.innerHTML.slice(0, 120)) : '(no shadow root)',
 );
 `;
 
       modes.scopedA = {
         label: 'scoped a',
-        hint: 'old polyfill + old mixin',
-        note: 'Baseline - what every @lion/ui page running today does. The old ScopedElementsMixin (what @open-wc/scoped-elements@3, and the published @lion/ui, implement) speaks only the 0.x contract: the registry is created with attachShadow({ customElements }) and read back off the shadow root. server/render.js server-renders the declarative shadow DOM with @lit-labs/ssr; client/hydrate.js reports what the browser, running the 0.x polyfill, did with it.',
+        hint: 'old polyfill + @open-wc/scoped-elements',
+        note: 'Baseline - what every @lion/ui page running today does. @open-wc/scoped-elements ScopedElementsMixin (what the published @lion/ui also implements) speaks only the 0.x contract: the registry is created with attachShadow({ customElements }) and read back off the shadow root. server/render.js server-renders the declarative shadow DOM with @lit-labs/ssr; client/hydrate.js reports what the browser, running the 0.x polyfill, did with it.',
         open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
         active: 'server/render.js',
         run: {
@@ -1050,17 +1387,17 @@ console.log(
         files: {
           'client/polyfill-v0.js': scopedPolyfillV0,
           'client/core-scoped-elements.js': scopedElementsCore,
-          'client/app.js': scopedChildAndOldHost,
-          'server/render.js': scopedOldHostRender,
-          'client/hydrate.js': scopedOldHostHydrate,
+          'client/app.js': scopedChildAndCurrentHost,
+          'server/render.js': scopedCurrentHostRender,
+          'client/hydrate.js': scopedCurrentHostHydrate,
           'client/styles.css': canvasStyles,
         },
       };
 
       modes.scopedB = {
         label: 'scoped b',
-        hint: 'new polyfill + old mixin — avoid',
-        note: 'The scenario to avoid: the redesigned (spec 1.x) scoped-custom-element-registry polyfill, forced, under the SAME old ScopedElementsMixin as scoped a. The old mixin always builds a 0.x-shaped attachShadow({ customElements, registry }) call; under the 1.x polyfill the resulting root has no importNode, and lit-html throws the moment it has to clone the child into it. Open the preview console (output below) to see the real error.',
+        hint: 'new polyfill + @open-wc/scoped-elements — avoid',
+        note: 'The scenario to avoid: the redesigned (spec 1.x) scoped-custom-element-registry polyfill, forced, under the SAME unmodified @open-wc/scoped-elements mixin as scoped a. That mixin always builds a 0.x-shaped attachShadow({ customElements, registry }) call; under the 1.x polyfill the resulting root has no importNode, and lit-html throws the moment it has to clone the child into it. Open the preview console (output below) to see the real error.',
         open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
         active: 'server/render.js',
         run: {
@@ -1072,12 +1409,12 @@ console.log(
         files: {
           'client/polyfill-v1-forced.js': scopedPolyfillV1Forced,
           'client/core-scoped-elements.js': scopedElementsCore,
-          'client/app.js': scopedChildAndOldHost,
-          'server/render.js': scopedOldHostRender,
-          'client/hydrate.js': `await customElements.whenDefined('demo-ssr-old-host');
-const host = document.querySelector('demo-ssr-old-host');
+          'client/app.js': scopedChildAndCurrentHost,
+          'server/render.js': scopedCurrentHostRender,
+          'client/hydrate.js': `await customElements.whenDefined('demo-ssr-current-host');
+const host = document.querySelector('demo-ssr-current-host');
 console.log(
-  'old-mixin host, after the platform tried to upgrade it: shadow content is',
+  'current (@open-wc/scoped-elements) host, after the platform tried to upgrade it: shadow content is',
   host.shadowRoot ? JSON.stringify(host.shadowRoot.innerHTML.slice(0, 120)) : '(no shadow root)',
   '— check the console for a TypeError on importNode.',
 );
@@ -1086,77 +1423,343 @@ console.log(
         },
       };
 
+      // The ideal end state: the hybrid-*patched* 1.x polyfill (the one 0.x and 1.x code can both run
+      // under - see packages-node/scoped-registry-hybrid-polyfill) paired with `NextScopedElementsMixin`,
+      // which detects which contract is actually loaded and works with either - shown next to an unmodified
+      // `@open-wc/scoped-elements` host on the SAME page, SAME polyfill, for direct contrast: the polyfill
+      // patch alone does not rescue a mixin that was never taught to look for a declarative shadow root; the
+      // mixin has to be the one new piece, which is the whole reason `NextScopedElementsMixin` exists.
+      // A real-looking component, not a bare <span>: a card with slotted heading/content (Piccalil.li's
+      // "accessible faux nested interactive controls" shape - https://piccalil.li/blog/accessible-faux-
+      // nested-interactive-controls/, one real link stretched over the whole card via ::after, one real
+      // button kept a sibling of it in the a11y tree, not nested inside it, via z-index) and an
+      // `<action-button>` in its OWN shadow dom as the scoped child - two cards, SAME tag name
+      // ('action-button'), mapped to two DIFFERENT classes (ActionButtonA / ActionButtonB) per card,
+      // exactly the two-packages-same-tag-name scenario from the conversation this answers.
       modes.scopedC = {
-        label: 'scoped c',
-        hint: 'hybrid: new polyfill + both mixins',
-        note: 'The redesigned polyfill (forced) with BOTH mixins on the same page: a hybrid ScopedElementsMixin (poc/scoped-registry-spec-v1\'s ScopedElementsMixinV4 shape) that detects the contract at runtime and reuses a declarative shadow root instead of replacing it, next to the unmodified old mixin from scoped a/b. The hybrid host hydrates correctly; the old-mixin host on the very same page still breaks, exactly as in scoped b. A polyfill that understands both API generations does not make an old-mixin component safe - that detection has to live in the mixin, which is the point of the hybrid one.',
-        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js', 'client/hydrate.js'],
-        active: 'client/core-scoped-elements.js',
+        label: 'recommended',
+        hint: 'patched polyfill + NextScopedElementsMixin — the ideal state',
+        note: 'The complete picture, as a component that actually looks like one: a card (slotted heading/content, an accessible faux-nested link + button) built with NextScopedElementsMixin under the hybrid-PATCHED 1.x polyfill. card-a and card-b both scope the SAME tag name, action-button, to a DIFFERENT class each - the two-packages-same-tag-name case: nothing in the markup says which is which, only each card\'s own scopedElements static does. A current-card, built with the SAME markup but @open-wc/scoped-elements, is on the same page for contrast - it still breaks. The scoping itself is now patched end to end: @lit-labs/ssr had no concept of a scoped registry at all - it resolved (and cached, forever, per template) every custom element tag against the one GLOBAL customElements.get(), never against whichever host\'s own scoped registry it was nested under, so card-a and card-b\'s action-button always came out as whichever class defined that tag name FIRST, server-side. patches/@lit-labs+ssr+4.1.0.patch (patch-package, applied automatically on install) fixes three spots in render-value.js/element-renderer.js/lit-element-renderer.js so each host\'s own registry wins server-side. Open the server stdout: card-a and card-b now render DIFFERENT shadow content (1392 vs 1394 chars) - the split is real on the server, not just claimed after hydration. This page now also shows a second pair, card-a-ssg/card-b-ssg (client/app-ssg.js), that is never hydrated at all: client/hydrate.js never imports that file, so the browser never learns those two tag names and never upgrades them - the server\'s declarative shadow DOM is the final output, forever, zero client JS. That pair sidesteps the one gap the hydrated pair still has: a real browser (or the polyfill loaded here) has no way to attach a per-shadow-root CustomElementRegistry at PARSE time, so the native upgrade process for demo-card-a/demo-card-b resolves their action-button against the single global registry before any of this page\'s own JS runs, and card-b still shows \"(impl A)\" once hydrated - a v1-spec/polyfill gap, not something another @lit-labs/ssr patch can fix. The SSG pair never hits that gap, because it is never upgraded at all.',
+        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
+        active: 'server/render.js',
+        run: {
+          entry: 'server/render.js',
+          hydrate: 'client/hydrate.js',
+          polyfill: ['client/polyfill-v0.js'],
+          status: 'Rendering with the 0.x polyfill…',
+        },
+        files: {
+          'client/polyfill-v0.js': scopedPolyfillV0,
+          'client/core-scoped-elements.js': scopedElementsCore,
+          'client/app.js': scopedChildAndCurrentHost,
+          'server/render.js': scopedCurrentHostRender,
+          'client/hydrate.js': scopedCurrentHostHydrate,
+          'client/styles.css': canvasStyles,
+        },
+      };
+
+      modes.scopedB = {
+        label: 'scoped b',
+        hint: 'new polyfill + @open-wc/scoped-elements — avoid',
+        note: 'The scenario to avoid: the redesigned (spec 1.x) scoped-custom-element-registry polyfill, forced, under the SAME unmodified @open-wc/scoped-elements mixin as scoped a. That mixin always builds a 0.x-shaped attachShadow({ customElements, registry }) call; under the 1.x polyfill the resulting root has no importNode, and lit-html throws the moment it has to clone the child into it. Open the preview console (output below) to see the real error.',
+        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
+        active: 'server/render.js',
         run: {
           entry: 'server/render.js',
           hydrate: 'client/hydrate.js',
           polyfill: ['client/polyfill-v1-forced.js'],
-          status: 'Rendering hybrid + old hosts with the 1.x polyfill, forced…',
+          status: 'Rendering with the 1.x polyfill, forced…',
         },
         files: {
           'client/polyfill-v1-forced.js': scopedPolyfillV1Forced,
           'client/core-scoped-elements.js': scopedElementsCore,
-          'client/app.js': `import { LitElement, html } from 'lit';
-import { withOldMixin, withHybridMixin, registryHash, markupAttributes } from './core-scoped-elements.js';
+          'client/app.js': scopedChildAndCurrentHost,
+          'server/render.js': scopedCurrentHostRender,
+          'client/hydrate.js': `await customElements.whenDefined('demo-ssr-current-host');
+const host = document.querySelector('demo-ssr-current-host');
+console.log(
+  'current (@open-wc/scoped-elements) host, after the platform tried to upgrade it: shadow content is',
+  host.shadowRoot ? JSON.stringify(host.shadowRoot.innerHTML.slice(0, 120)) : '(no shadow root)',
+  '— check the console for a TypeError on importNode.',
+);
+`,
+          'client/styles.css': canvasStyles,
+        },
+      };
 
-export class ChildEl extends LitElement {
-  render() { return html\`<span data-testid="child">child ok</span>\`; }
-}
-export class OldHostEl extends withOldMixin(LitElement) {
-  static scopedElements = { 'demo-ssr-child': ChildEl };
-  render() { return html\`<div data-testid="host">old-mixin host: <demo-ssr-child></demo-ssr-child></div>\`; }
-}
-export class HybridHostEl extends withHybridMixin(LitElement) {
-  static scopedElements = { 'demo-ssr-child': ChildEl };
-  render() { return html\`<div data-testid="host">hybrid-mixin host: <demo-ssr-child></demo-ssr-child></div>\`; }
-}
-customElements.define('demo-ssr-child', ChildEl);
-customElements.define('demo-ssr-old-host', OldHostEl);
-customElements.define('demo-ssr-hybrid-host', HybridHostEl);
+      // The ideal end state: the hybrid-*patched* 1.x polyfill (the one 0.x and 1.x code can both run
+      // under - see packages-node/scoped-registry-hybrid-polyfill) paired with `NextScopedElementsMixin`,
+      // which detects which contract is actually loaded and works with either - shown next to an unmodified
+      // `@open-wc/scoped-elements` host on the SAME page, SAME polyfill, for direct contrast: the polyfill
+      // patch alone does not rescue a mixin that was never taught to look for a declarative shadow root; the
+      // mixin has to be the one new piece, which is the whole reason `NextScopedElementsMixin` exists.
+      // A real-looking component, not a bare <span>: a card with slotted heading/content (Piccalil.li's
+      // "accessible faux nested interactive controls" shape - https://piccalil.li/blog/accessible-faux-
+      // nested-interactive-controls/, one real link stretched over the whole card via ::after, one real
+      // button kept a sibling of it in the a11y tree, not nested inside it, via z-index) and an
+      // `<action-button>` in its OWN shadow dom as the scoped child - two cards, SAME tag name
+      // ('action-button'), mapped to two DIFFERENT classes (ActionButtonA / ActionButtonB) per card,
+      // exactly the two-packages-same-tag-name scenario from the conversation this answers.
+      modes.scopedC = {
+        label: 'recommended',
+        hint: 'patched polyfill + NextScopedElementsMixin — the ideal state',
+        note: 'The complete picture, as a component that actually looks like one: a card (slotted heading/content, an accessible faux-nested link + button) built with NextScopedElementsMixin under the hybrid-PATCHED 1.x polyfill. card-a and card-b both scope the SAME tag name, action-button, to a DIFFERENT class each - the two-packages-same-tag-name case: nothing in the markup says which is which, only each card\'s own scopedElements static does. A current-card, built with the SAME markup but @open-wc/scoped-elements, is on the same page for contrast - it still breaks. This is patched now: @lit-labs/ssr had no concept of a scoped registry at all - it resolved (and cached, forever, per template) every custom element tag against the one GLOBAL customElements.get(), never against whichever host\'s own scoped registry it was nested under, so card-a and card-b\'s action-button always came out as whichever class defined that tag name FIRST, server-side. patches/@lit-labs+ssr+4.1.0.patch (patch-package, applied automatically on install) fixes three spots: render-value.js now re-resolves the constructor per render against the current host\'s own registry when it has one, and stamps shadowrootcustomelementregistry on the <template> so a NATIVELY supporting browser leaves that root\'s registry null instead of global; element-renderer.js now passes that resolved class through instead of letting the renderer silently re-derive it from the global registry; lit-element-renderer.js actually instantiates it. Open the server stdout for this run: card-a and card-b now render DIFFERENT shadow content - the split is real on the server now, not just claimed after hydration. The remaining gap - no polyfill can hook the native HTML parser, so shadowrootcustomelementregistry does nothing under a FORCED polyfill like this scenario - is now closed too, at the hydration layer instead of the parser layer: client/hydrate.js detaches each scoped host\'s shadow content BEFORE importing app.js (so the global customElements.define() it does for action-button cannot reach it), then reattaches with a fresh, correctly-scoped CustomElementRegistry per host (packages-node/scoped-registry-hybrid-polyfill/src/hydrate-declarative-registries.js) - card-b now resolves to ActionButtonB even under this forced, pre-DSD-registry polyfill.',
+        open: ['client/app.js', 'client/app-ssg.js', 'client/core-scoped-elements.js', 'server/render.js', 'client/hydrate.js', 'client/hydrate-declarative-registries.js'],
+        active: 'client/app.js',
+        run: {
+          entry: 'server/render.js',
+          hydrate: 'client/hydrate.js',
+          polyfill: ['client/polyfill-hybrid-forced.js'],
+          status: 'Rendering current/card-a/card-b/card-a-ssg/card-b-ssg with the patched 1.x polyfill, forced…',
+        },
+        files: {
+          'client/polyfill-hybrid-forced.js': scopedPolyfillHybridForced,
+          'client/core-scoped-elements.js': scopedElementsCore,
+          // The SSOT: everything both server and client need to agree on - which classes exist, which tag
+          // names they are, which child elements they scope - lives here and only here. Neither
+          // server/render.js nor client/hydrate.js define, import-and-rename, or re-derive any of it; they
+          // import this file, and do the one thing that is actually theirs to do (render; wait and read).
+          'client/app.js': `import { LitElement, html, css } from 'lit';
+import { ScopedElementsMixin as CurrentScopedElementsMixin } from '@open-wc/scoped-elements/lit-element.js';
+import { NextScopedElementsMixin } from './core-scoped-elements.js';
 
-export const HYBRID_HASH = registryHash('demo-ssr-hybrid-host', '1.0.0-demo');
-export const HYBRID_MARKUP_ATTRIBUTES = markupAttributes(HYBRID_HASH);
+// Two implementations of the SAME tag name ('action-button', below) - standing in for pkg-a's and pkg-b's
+// own button, each styling and labelling itself differently so the rendered page actually shows which one
+// a given card resolved to, not just a log line.
+export class ActionButtonA extends LitElement {
+  static styles = css\`button { background: #2b6cb0; color: #fff; border: 0; border-radius: 4px; padding: 0.4rem 0.8rem; font: inherit; cursor: pointer; }\`;
+  render() { return html\`<button part="button" data-testid="action-button"><slot></slot> (impl A)</button>\`; }
+}
+export class ActionButtonB extends LitElement {
+  static styles = css\`button { background: #9c4221; color: #fff; border: 0; border-radius: 999px; padding: 0.4rem 0.8rem; font: inherit; cursor: pointer; }\`;
+  render() { return html\`<button part="button" data-testid="action-button"><slot></slot> (impl B)</button>\`; }
+}
+// All three cards' render() calls go through the SAME shared template function (cardTemplate, below) -
+// one shared template literal identity, one opcode cache entry in @lit-labs/ssr (see the patch's own
+// comment on render-value.js for why that caching exists). That first-ever opcode build is what decides,
+// once, forever, whether 'action-button' is even TREATED as a custom element at all; if the FIRST card to
+// render happens to be current-card (whose mixin, from @open-wc, never registers anything on the real
+// global registry server-side), the answer gets baked in as "no" before either of the other two cards gets
+// a chance to make it "yes" in their own constructor (see NextScopedElementsMixin's constructor, above).
+// Registering SOMETHING under the tag name here, at module load, before any card ever constructs, removes
+// the render-order dependency; which class each host's shadow root actually resolves to is decided per
+// render by the host's own scoped registry (the render-value.js patch), not by this placeholder.
+customElements.get('action-button') || customElements.define('action-button', ActionButtonA);
+// A real browser (and @lit-labs/ssr-dom-shim's HTMLElement, which mirrors this on purpose) refuses "new"
+// on ANY custom element class that was never itself passed through customElements.define, under ANY tag
+// name - a genuine platform restriction, not something this demo's own code enforces. ActionButtonA just
+// got that for free (the line above); ActionButtonB never does unless it is *also* registered somewhere -
+// under its own placeholder tag, never 'action-button' itself, so this does not reintroduce the very
+// collision the two-packages scenario exists to demonstrate.
+customElements.get('action-button-b-impl') || customElements.define('action-button-b-impl', ActionButtonB);
+
+// The card's own styles: a real link's ::after stretched over the whole card makes the WHOLE card
+// clickable without nesting a button inside an anchor (invalid HTML, and a screen reader trap) - the
+// action-button stays a plain sibling in the light DOM, raised above the stretched link with z-index so
+// it is independently clickable, not "nested" in the accessibility tree even though it looks nested.
+const cardStyles = css\`
+  .card { position: relative; max-width: 24rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: 8px; }
+  .card-heading { margin: 0 0 0.5rem; font-size: 1.1rem; }
+  .card-heading ::slotted(a) { color: inherit; text-decoration: none; }
+  .card-heading ::slotted(a)::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  .card-content { margin: 0 0 0.75rem; color: #4b5563; }
+  .card-action { position: relative; z-index: 2; }
+\`;
+const cardTemplate = () => html\`
+  <article class="card">
+    <h2 class="card-heading"><slot name="heading"></slot></h2>
+    <div class="card-content"><slot name="content"></slot></div>
+    <action-button class="card-action">Read more</action-button>
+  </article>
+\`;
+
+export class CurrentCardEl extends CurrentScopedElementsMixin(LitElement) {
+  static scopedElements = { 'action-button': ActionButtonA };
+  static styles = cardStyles;
+  render() { return cardTemplate(); }
+}
+export class CardAEl extends NextScopedElementsMixin(LitElement) {
+  static scopedElements = { 'action-button': ActionButtonA };
+  static styles = cardStyles;
+  render() { return cardTemplate(); }
+}
+export class CardBEl extends NextScopedElementsMixin(LitElement) {
+  static scopedElements = { 'action-button': ActionButtonB };
+  static styles = cardStyles;
+  render() { return cardTemplate(); }
+}
+customElements.get('demo-current-card') || customElements.define('demo-current-card', CurrentCardEl);
+customElements.get('demo-card-a') || customElements.define('demo-card-a', CardAEl);
+customElements.get('demo-card-b') || customElements.define('demo-card-b', CardBEl);
+export { cardStyles, cardTemplate };
+`,
+          // The other half of the "2 hydrated / 2 SSG" split: these two classes are never imported by
+          // client/hydrate.js, anywhere - that is the entire mechanism. A browser only upgrades a tag once
+          // SOME script on the page calls customElements.define for it; if no script ever does, the tag
+          // stays exactly what the HTML parser made it when it attached the declarative shadow root -
+          // real elements, real (already server-rendered) shadow content, zero JS, zero Lit instance, zero
+          // re-render, ever. server/render.js imports this file (it has to, to produce that markup in the
+          // first place); client/hydrate.js deliberately does not.
+          'client/app-ssg.js': `import { LitElement, html } from 'lit';
+import { NextScopedElementsMixin } from './core-scoped-elements.js';
+import { ActionButtonA, ActionButtonB, cardStyles, cardTemplate } from './app.js';
+
+// Same two-packages-same-tag-name scoping as card-a/card-b (app.js) - action-button mapped to a
+// DIFFERENT class per card - just never hydrated. The server-side resolution (patches/@lit-labs+ssr+
+// *.patch) is exactly as real here as it is for the hydrated pair; the only difference is what happens
+// (nothing) once this markup reaches the browser.
+export class CardAStaticEl extends NextScopedElementsMixin(LitElement) {
+  static scopedElements = { 'action-button': ActionButtonA };
+  static styles = cardStyles;
+  render() { return cardTemplate(); }
+}
+export class CardBStaticEl extends NextScopedElementsMixin(LitElement) {
+  static scopedElements = { 'action-button': ActionButtonB };
+  static styles = cardStyles;
+  render() { return cardTemplate(); }
+}
+customElements.get('demo-card-a-ssg') || customElements.define('demo-card-a-ssg', CardAStaticEl);
+customElements.get('demo-card-b-ssg') || customElements.define('demo-card-b-ssg', CardBStaticEl);
 `,
           'server/render.js': `import { render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
 import { writeFileSync } from 'fs';
-import { HYBRID_MARKUP_ATTRIBUTES } from '../client/app.js';
+import '../client/app.js';
+import '../client/app-ssg.js';
 
-const hybridMarkup = await collectResult(render(html\`<demo-ssr-hybrid-host></demo-ssr-hybrid-host>\`));
-const oldMarkup = await collectResult(render(html\`<demo-ssr-old-host></demo-ssr-old-host>\`));
-const attributes = Object.entries(HYBRID_MARKUP_ATTRIBUTES).map(([name, value]) => name + '="' + value + '"').join(' ');
-const splicedHybridMarkup = hybridMarkup.replace('<demo-ssr-hybrid-host', '<demo-ssr-hybrid-host ' + attributes);
-console.log('rendered hybrid-mixin host:', splicedHybridMarkup.length, 'chars of declarative shadow DOM');
-console.log('rendered old-mixin host:', oldMarkup.length, 'chars of declarative shadow DOM');
-writeFileSync('response.html', splicedHybridMarkup + '\\\\n' + oldMarkup);
-`,
-          'client/hydrate.js': `import { registerScopedRegistry, hydrateScopedRegistries } from './core-scoped-elements.js';
-import { HYBRID_HASH } from './app.js';
-
-try {
-  registerScopedRegistry(HYBRID_HASH, customElements);
-  const result = hydrateScopedRegistries(document);
-  console.log('hydration claimed:', JSON.stringify(result.claimed));
-} catch (error) {
-  console.error('hydration failed:', error.message);
-}
-
-await customElements.whenDefined('demo-ssr-hybrid-host');
-const hybridHost = document.querySelector('demo-ssr-hybrid-host');
-console.log(
-  'hybrid-mixin host shadow content:',
-  hybridHost.shadowRoot ? JSON.stringify(hybridHost.shadowRoot.innerHTML.slice(0, 120)) : '(none)',
+// Import, render, write - nothing else. The polyfill markers used to be spliced onto this markup by hand,
+// string-replace-style, right here; they are no longer this file's problem, because
+// NextScopedElementsMixin stamps them on itself during its own attachShadow now (see
+// core-scoped-elements.js) - any host built with that mixin gets this for free, this file included.
+// (lit-html's tag position cannot be an expression - \${tag} there is a parse error, not a runtime one -
+// so this is five literal templates, not one template with the tag name filled in.)
+const currentMarkup = await collectResult(render(html\`
+  <demo-current-card>
+    <a slot="heading" href="#">current card (@open-wc/scoped-elements)</a>
+    <p slot="content">Rendered on the server, hydrated in the browser.</p>
+  </demo-current-card>
+\`));
+const cardAMarkup = await collectResult(render(html\`
+  <demo-card-a>
+    <a slot="heading" href="#">card a - hydrated (action-button = ActionButtonA)</a>
+    <p slot="content">Rendered on the server, hydrated in the browser.</p>
+  </demo-card-a>
+\`));
+const cardBMarkup = await collectResult(render(html\`
+  <demo-card-b>
+    <a slot="heading" href="#">card b - hydrated (action-button = ActionButtonB)</a>
+    <p slot="content">Rendered on the server, hydrated in the browser.</p>
+  </demo-card-b>
+\`));
+// Same two classes, same scoped tag name, same server-side resolution - the ONLY difference from card-a/
+// card-b above is that client/hydrate.js never imports client/app-ssg.js, so these two tags are never
+// defined in the browser at all: no upgrade, no Lit instance, the server's own declarative shadow DOM is
+// the final, permanent output.
+const cardASsgMarkup = await collectResult(render(html\`
+  <demo-card-a-ssg>
+    <a slot="heading" href="#">card a - SSG, no hydration (action-button = ActionButtonA)</a>
+    <p slot="content">Rendered on the server. Never hydrated - this is the final HTML.</p>
+  </demo-card-a-ssg>
+\`));
+const cardBSsgMarkup = await collectResult(render(html\`
+  <demo-card-b-ssg>
+    <a slot="heading" href="#">card b - SSG, no hydration (action-button = ActionButtonB)</a>
+    <p slot="content">Rendered on the server. Never hydrated - this is the final HTML.</p>
+  </demo-card-b-ssg>
+\`));
+console.log('rendered current-card:', currentMarkup.length, 'chars of declarative shadow DOM');
+console.log('rendered card-a (hydrated):', cardAMarkup.length, 'chars of declarative shadow DOM');
+console.log('rendered card-b (hydrated):', cardBMarkup.length, 'chars of declarative shadow DOM');
+console.log('rendered card-a-ssg (no hydration):', cardASsgMarkup.length, 'chars of declarative shadow DOM');
+console.log('rendered card-b-ssg (no hydration):', cardBSsgMarkup.length, 'chars of declarative shadow DOM');
+writeFileSync(
+  'response.html',
+  currentMarkup + '\\n' + cardAMarkup + '\\n' + cardBMarkup + '\\n' + cardASsgMarkup + '\\n' + cardBSsgMarkup,
 );
-const oldHost = document.querySelector('demo-ssr-old-host');
+`,
+          'client/hydrate-declarative-registries.js': scopedHydrateDeclarativeRegistries,
+          'client/hydrate.js': `import { detachScopedShadowRoots, reattachWithScopedRegistry } from './hydrate-declarative-registries.js';
+
+// Phase 1 MUST run before 'client/app.js' is ever imported: that module's own top-level code calls
+// customElements.define('action-button', ActionButtonA) as its very first side effect (see app.js's own
+// comment on why), and once that runs, every matching element still connected to the document upgrades
+// synchronously - there is no undo. Detaching first is what makes phase 2 able to give card-a and card-b
+// their own, correctly-scoped registry instead of both ending up on the global one.
+const pending = detachScopedShadowRoots(document);
+
+const { ActionButtonA, ActionButtonB } = await import('./app.js');
+
+// Phase 2: now that the real classes exist, give each detached host back its shadow content, freshly
+// re-parsed inside a registry that only knows about ITS OWN action-button class - see
+// hydrate-declarative-registries.js's own header comment for why re-parsing (not just reinserting the
+// original nodes) is the part that actually matters.
+reattachWithScopedRegistry(pending, tagName => ({
+  'demo-card-a': { 'action-button': ActionButtonA },
+  'demo-card-b': { 'action-button': ActionButtonB },
+})[tagName]);
+
+// NextScopedElementsMixin's own attachShadow claims the already-rendered declarative shadow root the
+// moment a card upgrades - that upgrade is what importing app.js (above) triggers for its side effect
+// (customElements.define). What makes that upgrade resolve to the RIGHT class per host, under a forced
+// polyfill with no native per-shadow-root registry support, is the detach/reattach above - without it
+// this reports card-b resolving to ActionButtonA, same as the note below used to say was unfixable.
+const resolvedActionButton = async selector => {
+  await customElements.whenDefined(selector);
+  const host = document.querySelector(selector);
+  const button = host?.shadowRoot?.querySelector('action-button');
+  return {
+    hostShadow: host?.shadowRoot ? '(claimed, ' + host.shadowRoot.innerHTML.length + ' chars)' : '(none)',
+    buttonText: button?.shadowRoot ? button.shadowRoot.textContent.trim() : '(no shadow root - not upgraded as a scoped element)',
+  };
+};
+console.log('current-card action-button:', JSON.stringify(await resolvedActionButton('demo-current-card')));
+console.log('card-a action-button:', JSON.stringify(await resolvedActionButton('demo-card-a')));
+console.log('card-b action-button:', JSON.stringify(await resolvedActionButton('demo-card-b')));
+// The SSG pair (demo-card-a-ssg / demo-card-b-ssg): this file never imports client/app-ssg.js, so
+// customElements.get() for either tag comes back undefined - the browser was never told these tag names
+// exist, so it never upgraded them, so the server's own declarative shadow DOM is still sitting there
+// completely untouched. Read directly below (not through whenDefined, which would hang forever for a tag
+// nobody ever defines) - this is the proof that it survived, not an assumption.
+const readStaticShadow = selector => {
+  const host = document.querySelector(selector);
+  const button = host?.shadowRoot?.querySelector('action-button');
+  return {
+    tagDefined: customElements.get(selector) !== undefined,
+    hostShadow: host?.shadowRoot ? '(' + host.shadowRoot.innerHTML.length + ' chars, server-rendered, never touched by JS)' : '(none)',
+    buttonText: button?.shadowRoot ? button.shadowRoot.textContent.trim() : '(no shadow root)',
+  };
+};
+console.log('card-a-ssg action-button:', JSON.stringify(readStaticShadow('demo-card-a-ssg')));
+console.log('card-b-ssg action-button:', JSON.stringify(readStaticShadow('demo-card-b-ssg')));
+`,
+          'client/styles.css': canvasStyles,
+        },
+      };
+
+      modes.scopedD = {
+        label: 'scoped d',
+        hint: 'patched polyfill + @open-wc/scoped-elements — narrower fix',
+        note: 'A fourth angle on scoped b: the SAME unmodified @open-wc/scoped-elements mixin, but under the patched 1.x polyfill (packages-node/scoped-registry-hybrid-polyfill) rather than a patched mixin. Reading the 1.x polyfill source turned up an asymmetry: `attachShadow` already aliases the 0.x `registry`/`customElements` option keys to `customElementRegistry` - `importNode`, `createElement` and `createElementNS` did not get the same aliasing, so the unmodified mixin building `importNode(node, { registry })` silently used the document global registry instead of the scoped one. Adding that alias to those three methods alone (not rewriting the mixin) is enough for this specific failure to go away - see that package README for the measured limits of this narrower fix, and compare with "recommended" for why the mixin still has to change too.',
+        open: ['client/app.js', 'client/core-scoped-elements.js', 'server/render.js'],
+        active: 'server/render.js',
+        run: {
+          entry: 'server/render.js',
+          hydrate: 'client/hydrate.js',
+          polyfill: ['client/polyfill-hybrid-forced.js'],
+          status: 'Rendering with the hybrid-patched 1.x polyfill, forced…',
+        },
+        files: {
+          'client/polyfill-hybrid-forced.js': scopedPolyfillHybridForced,
+          'client/core-scoped-elements.js': scopedElementsCore,
+          'client/app.js': scopedChildAndCurrentHost,
+          'server/render.js': scopedCurrentHostRender,
+          'client/hydrate.js': `await customElements.whenDefined('demo-ssr-current-host');
+const host = document.querySelector('demo-ssr-current-host');
 console.log(
-  'old-mixin host shadow content:',
-  oldHost.shadowRoot ? JSON.stringify(oldHost.shadowRoot.innerHTML.slice(0, 120)) : '(none, wiped or errored — see console)',
+  'current (@open-wc/scoped-elements) host, after the hybrid-patched polyfill tried to upgrade it: shadow content is',
+  host.shadowRoot ? JSON.stringify(host.shadowRoot.innerHTML.slice(0, 120)) : '(no shadow root)',
+  '— compare with scoped b: the same mixin, the unpatched polyfill.',
 );
 `,
           'client/styles.css': canvasStyles,
@@ -1177,9 +1780,10 @@ console.log(
       const load = specifier => import(/* @vite-ignore */ specifier);
       const loadAssets = async () => {
         if (!assets) {
-          const [importMapPerPackage, packageMains, host] = await Promise.all([
+          const [importMapPerPackage, packageMains, importMapScopes, host] = await Promise.all([
             load(`${assetsBase}importMapPerPackage.js`).then(module => module.default),
             load(`${assetsBase}packageMains.js`).then(module => module.default),
+            load(`${assetsBase}importMapScopes.js`).then(module => module.default).catch(() => ({})),
             load(`${assetsBase}host.js`),
             load(`${assetsBase}checkDemoContent.js`).then(module => (assets = { ...assets, ...module })).catch(() => {}),
           ]);
@@ -1200,7 +1804,13 @@ console.log(
                   ),
                 }
               : map;
-          assets = { ...assets, importMapPerPackage: withBase(importMapPerPackage), packageMains, host };
+          assets = {
+            ...assets,
+            importMapPerPackage: withBase(importMapPerPackage),
+            packageMains,
+            importMapScopes,
+            host,
+          };
         }
         return assets;
       };
@@ -1260,6 +1870,42 @@ console.log(
         report.exitCode = data.exitCode;
         report.files = data.files || {};
         showReport();
+        // What the server wrote lands here too, not only in the "Files" list below: a run that writes
+        // `response.html` produced a file the client actually consumes (see `bootSourceFor`'s step 3,
+        // `document.body.setHTMLUnsafe(response)`) - showing it only as a byte count in a side panel made
+        // it easy to forget it exists at all. It is added under `client/` (where it is consumed, not
+        // `server/`, where it was written) and marked readonly: it is the *run's* output, re-created on
+        // every run, so an edit to it would be silently discarded the next time - same reasoning as any
+        // generated-file warning, just enforced instead of only written in a comment.
+        //
+        // This reassigns `project.config`, which the `compileDone` listener below also reacts to - it used
+        // to mistake this file injection for a fresh edit and reset `status` right back to "Rendering...".
+        // `report.exitCode` is already set (two lines up) by the time that listener's event can fire, so its
+        // own `report.exitCode === null` check is what tells the two apart now, nothing added here.
+        // What the server wrote lands here too, not only in the "Files" list below - but NOT by reassigning
+        // `project.config`: that is what `<playground-project>` uses to re-render the actual served/running
+        // document, and reassigning it while a run is active made the preview reload, which re-ran `boot.js`,
+        // which posted a new report, which reassigned `project.config` again - an infinite loop (measured:
+        // `compileDone` fired 20+ times/second), and the repeated re-render was also why an open file's
+        // scroll position kept resetting while the loop ran. `generatedFiles` is a second, inert map the
+        // tree/editor read from instead (see `openFile` and `renderTree`'s `isGenerated` check) - nothing
+        // here drives the actual run, so nothing here can re-trigger it.
+        for (const [pathname, content] of Object.entries(report.files)) {
+          const name = `client${pathname}`;
+          readonlyFiles.add(name);
+          generatedFiles.set(name, content);
+          if (!visibleNames.includes(name)) visibleNames = [...visibleNames, name];
+        }
+        if (Object.keys(report.files).length) {
+          fileTree = renderTree(fileTree, {
+            ...Object.fromEntries(Object.entries(project.config.files).filter(([n]) => !project.config.files[n].hidden)),
+            ...Object.fromEntries(Array.from(generatedFiles.keys()).map(name => [name, ''])),
+            // `depsEntries` (set by `applyMode`, the only place that knows this mode's actual imports) has no
+            // real `project.config.files` entry behind it - without re-adding it here, this second rebuild
+            // (this run's own report arriving) would otherwise drop every node_modules dependency row again.
+            ...currentDepsEntries,
+          });
+        }
         const buildFailure = report.log.find(entry => entry.text.startsWith('build failed: '));
         status.textContent = buildFailure
           ? `Build failed (exit code ${report.exitCode}): ${buildFailure.text.slice('build failed: '.length).trim()}`
@@ -1272,6 +1918,26 @@ console.log(
       // page that reports the build failure — and the document's import map has no builtins to resolve anyway.
       const boundary = document.querySelector('#boundary');
       let visibleNames = [];
+      // Files a run wrote (see the message listener above) rather than files the mode itself declared - the
+      // one place that decides "readonly", read by `openFile`'s `editor.readonly` toggle and by the tree's
+      // lock icon, so the two can never disagree about which files these are.
+      const readonlyFiles = new Set();
+      // What a run actually wrote (see the message listener below) - content, not a project.config entry;
+      // see `openFile`'s `generatedView` swap for why this is kept separate instead.
+      const generatedFiles = new Map();
+      // Set by `applyMode`, read by the message listener's second `renderTree` call (see the comment there).
+      let currentDepsEntries = {};
+      // Shared by `append`'s lock icon (the tree) and `renderOpenFiles`' `data-readonly` (the tab strip),
+      // so the two views of "is this editable" are computed once and can never disagree with each other.
+      const isPackageNameFile = name => !(name in externalOrigin) && /(^|\/)node_modules\//.test(name);
+      const isReadonlyFile = name => isPackageNameFile(name) || name in externalOrigin || readonlyFiles.has(name);
+      // `client/node_modules/lit/index.js` -> `/deps/lit/index.js`, the same url scheme the `/deps`
+      // middleware (astro.config.mjs) and the import map both already use for a vendored package - the
+      // tree's path has one extra `<side>/node_modules/` segment on the front that the url does not.
+      const packageFileUrlFor = name => {
+        const match = name.match(/^(?:client|server)\/node_modules\/(.+)$/);
+        return match ? `/deps/${match[1]}` : null;
+      };
       const showBoundary = violations => {
         const clientFiles = visibleNames.filter(name => name.startsWith('client/')).length;
         boundary.dataset.consistent = String(violations.length === 0);
@@ -1314,6 +1980,9 @@ console.log(
 
       const applyMode = async name => {
         mode = name;
+        readonlyFiles.clear();
+        generatedFiles.clear();
+        for (const externalName of Object.keys(externalOrigin)) readonlyFiles.add(externalName);
         const config = modes[name];
         // The mode is an attribute too, for the one thing CSS does with it: a server has no page (see the stylesheet).
         document.body.dataset.mode = name;
@@ -1328,10 +1997,11 @@ console.log(
         busy.hidden = false;
         report.log = [];
         report.files = {};
+        report.exitCode = null;
         output.textContent = '';
         filesList.textContent = '';
 
-        const { importMapPerPackage, packageMains, host, checkDemoContent, describeContentReport, decideRun } =
+        const { importMapPerPackage, packageMains, importMapScopes, host, checkDemoContent, describeContentReport, decideRun } =
           await loadAssets();
 
         if (!packagesList.childElementCount) {
@@ -1362,50 +2032,79 @@ console.log(
         }
 
         const fullImportMap = host.buildFenceImportMap(
-          { importMapPerPackage, packageMains },
+          { importMapPerPackage, packageMains, importMapScopes },
           // The base, not the origin: on a prefix deploy the origin alone dropped the path and every vendored url
           // came out as https://tlouisse.github.io/deps/... instead of .../lion/deps/... - all of them 404.
           new URL(base, location.href).href.replace(/\/$/, ''),
           new URL('./shims', engineUrl).href,
         );
         const importMap = config.run ? fullImportMap : withoutBuiltins(fullImportMap);
-        // The map has to be *in the document*, not only in the project config: the config drives
-        // playground-elements' own rewriting, while the packages a demo imports keep their bare specifiers and
-        // need the document's map. Written with an escaped slash, so the HTML parser does not read it as the end
-        // of the script that contains this string.
-        const importMapScript = `<script type="importmap">${JSON.stringify(importMap).replace(/</g, '\\u003c')}<\/script>`;
 
         visibleNames = Object.keys(config.files);
-        const projectFiles = { ...config.files };
-        // The harness is served but hidden: it is how the app runs here, not part of the app (see `bootSourceFor`).
-        const harness = new Set();
-        if (config.run) {
-          projectFiles['index.html'] = '<script type="module" src="./boot.js"><\/script>\n';
-          projectFiles['boot.js'] = bootSourceFor({
-            names: visibleNames,
-            entry: config.run.entry,
-            hydrate: config.run.hydrate,
-            polyfill: config.run.polyfill,
-          });
-          harness.add('index.html');
-          harness.add('boot.js');
-        }
         preview.htmlFile = config.run ? 'index.html' : 'client/index.html';
-        fileTree = renderTree(fileTree, config.files);
-
+        // Every package the import map resolves for this mode, shown as a greyed, readonly "node_modules"
+        // folder in the same tree (see `append`'s `isDependency` check) rather than only in the separate
+        // `#packages` list below - the demo's own files and what it imports from outside it were two lists
+        // that never visually agreed on being different kinds of thing until this put them in one tree.
+        // Every bare import a mode's own files actually write, shown as a greyed, readonly "node_modules"
+        // folder nested under whichever side wrote the import - `server/node_modules/@lit-labs/ssr` only
+        // because `server/render.js` imports it, `client/node_modules/lit` only because a client file does.
+        // This scans for specifiers directly (the same regex `checkBoundary` above uses) rather than reusing
+        // `importMapPerPackage`'s keys: that map is the *browser's* import map, so a server-only package
+        // such as `@lit-labs/ssr` - real to Node, resolved straight off disk, never through an import map -
+        // was invisible to a check built only from browser-importable names.
+        const nodeBuiltins = new Set(
+          ('assert async_hooks buffer child_process cluster console crypto dgram diagnostics_channel dns events fs ' +
+            'http http2 https inspector module net os path perf_hooks process querystring readline repl stream ' +
+            'string_decoder timers tls tty url util v8 vm worker_threads zlib').split(' '),
+        );
+        const packageNameFrom = specifier => {
+          if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('node:')) return null;
+          const parts = specifier.split('/');
+          const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+          return nodeBuiltins.has(name) ? null : name;
+        };
+        // `packageMains.js` names, per package, the real file Node (or the sandbox) resolves the bare
+        // specifier to - the one path a bare `import '@lit-labs/ssr'` has no subpath to name for itself.
+        const mainSubpath = name => {
+          const main = packageMains[name];
+          const marker = `node_modules/${name}/`;
+          const index = main?.indexOf(marker) ?? -1;
+          return index === -1 ? null : main.slice(index + marker.length);
+        };
+        // One leaf per real file actually imported, not one leaf per package: a subpath import
+        // (`@lit-labs/ssr/lib/render-result.js`) already names a real file, so it is shown as one; a bare
+        // import (`@lit-labs/ssr`) has no subpath of its own, so `mainSubpath` substitutes the file it
+        // really resolves to, and only if that too comes up empty does the package name stand in alone.
+        const subpathsByPackage = new Map();
+        for (const [filename, content] of Object.entries(config.files)) {
+          if (typeof content !== 'string') continue;
+          const side = filename.startsWith('server/') ? 'server' : filename.startsWith('client/') ? 'client' : null;
+          if (!side) continue;
+          for (const match of content.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\1/g)) {
+            const specifier = match[2];
+            const name = packageNameFrom(specifier);
+            if (!name) continue;
+            const key = `${side}\u0000${name}`;
+            if (!subpathsByPackage.has(key)) subpathsByPackage.set(key, new Set());
+            if (specifier.length > name.length) subpathsByPackage.get(key).add(specifier.slice(name.length + 1));
+          }
+        }
+        const depsEntries = {};
+        for (const [key, subpaths] of subpathsByPackage) {
+          const [side, name] = key.split('\u0000');
+          if (subpaths.size) {
+            for (const subpath of subpaths) depsEntries[`${side}/node_modules/${name}/${subpath}`] = '';
+          } else {
+            const fallback = mainSubpath(name);
+            depsEntries[`${side}/node_modules/${name}${fallback ? `/${fallback}` : ''}`] = '';
+          }
+        }
+        currentDepsEntries = depsEntries;
+        fileTree = renderTree(fileTree, { ...config.files, ...depsEntries });
         project.config = {
           importMap,
-          files: Object.fromEntries(
-            Object.entries(projectFiles).map(([fileName, content]) => [
-              fileName,
-              {
-                filename: fileName,
-                contentType: contentTypeFor(fileName),
-                content: fileName.endsWith('.html') ? `${importMapScript}\n${content}` : content,
-                ...(harness.has(fileName) ? { hidden: true } : {}),
-              },
-            ]),
-          ),
+          files: buildServedFiles({ files: config.files, run: config.run, importMap, visibleNames }),
         };
         // An editor opens what you are working on, not every file: the tree has the rest.
         openFiles = [...config.open];
@@ -1430,7 +2129,12 @@ console.log(
             .map(file => [file.name, file.content]),
         );
         const violations = checkBoundary(current);
-        if (modes[mode].run && !violations.length && status.dataset.state !== 'running') {
+        // `report.exitCode === null` is what tells an actual edit (before anything has run yet, or after an
+        // edit that should restart the run) apart from this same event firing because the message listener
+        // above just injected the run's own generated output into `project.config` - that reassignment
+        // compiles too, but a run that already finished is not a reason to flip its own status back to
+        // "running" (measured: without this check, `response.html` landing in the tree did exactly that).
+        if (modes[mode]?.run && report.exitCode === null && !violations.length && status.dataset.state !== 'running') {
           status.textContent = modes[mode].run.status;
           status.dataset.state = 'running';
         }
@@ -1590,7 +2294,17 @@ console.log(
       // closing a part moves the ones below it. Its size changes in every one of those cases.
       new ResizeObserver(() => syncPartInView()).observe(accordion);
 
-      applyMode('client');
+      // Shared #project= or #mode= links win the race below over the default 'client' mode they'd
+      // otherwise also trigger: both paths call the same async loadAssets() and assign project.config in
+      // their .then(), so whichever resolves last used to decide what's on screen - a pre-existing bug,
+      // not something introduced here, just one that made the share-link fix above impossible to verify
+      // without hitting it.
+      const modeHashMatch = location.hash.match(/^#mode=([a-zA-Z0-9_-]+)$/);
+      if (modeHashMatch && modes[modeHashMatch[1]]) {
+        applyMode(modeHashMatch[1]);
+      } else if (!location.hash.match(/^#project=/)) {
+        applyMode('client');
+      }
 
       // Sharing a project as a URL: the same scheme lit.dev/playground uses (base64url of
       // `JSON.stringify([{name, content, hidden?}, ...])` in the `#project=` fragment - verified by
@@ -1612,39 +2326,101 @@ console.log(
         return new TextDecoder().decode(bytes);
       };
 
-      const encodeProjectFiles = files =>
+      const encodeProjectFiles = (files, run) =>
         toBase64Url(
-          JSON.stringify(
-            Object.entries(files).map(([name, file]) => ({
+          JSON.stringify({
+            files: Object.entries(files).map(([name, file]) => ({
               name,
               content: typeof file === 'string' ? file : file.content,
               ...((typeof file === 'object' && file.hidden) ? { hidden: true } : {}),
             })),
-          ),
+            ...(run ? { run } : {}),
+          }),
         );
 
       const decodeProjectFiles = encoded => {
-        const entries = JSON.parse(fromBase64Url(encoded));
-        return Object.fromEntries(
+        const decoded = JSON.parse(fromBase64Url(encoded));
+        // Pre-fix share links encoded a bare array of entries; still readable, just never a run.
+        const entries = Array.isArray(decoded) ? decoded : decoded.files;
+        const files = Object.fromEntries(
           entries.map(({ name, content, hidden }) => [
             name,
             { filename: name, contentType: contentTypeFor(name), content, ...(hidden ? { hidden: true } : {}) },
           ]),
         );
+        return { files, run: Array.isArray(decoded) ? undefined : decoded.run };
       };
 
       const shareLink = document.querySelector('#share-link');
       const updateHash = () => {
-        history.replaceState(null, '', `#project=${encodeProjectFiles(project.config.files)}`);
+        // Hidden harness files (`boot.js`, its `index.html`) are not part of the shared project - they
+        // are how *this* page runs the demo, not the demo itself, and `boot.js` carries the full source
+        // of every other file (plus `checkBoundary`'s own serialized body) baked in a second time. Left
+        // in, a share link for a run-configured mode came out well over 300KB, long enough that writing
+        // it to the clipboard and updating the address bar visibly stalled the tab. In its place, the
+        // tiny `run` descriptor (three file names and a status string) travels instead, and the
+        // share-flow branch below regenerates `boot.js`/`index.html` from it on load - the same thing
+        // `applyMode` does for every other mode, not a second code path to keep in sync.
+        const visibleFiles = Object.fromEntries(
+          Object.entries(project.config.files).filter(([, file]) => !(typeof file === 'object' && file.hidden)),
+        );
+        // Still large even without the harness files: scopedC's own polyfill is ~25KB of source, so the
+        // encoded link ran to 65KB+ - long enough that pasting it manually silently failed in at least one
+        // browser tested against. None of that content is needed for a built-in demo nobody has edited: the
+        // same bytes already live in this page's `modes` object, so the link only has to name which one.
+        // The entry/hydrate files don't compare raw - applyMode bundles them via `buildServedFiles` - so
+        // each is checked against what that same function would produce right now from the mode's own
+        // unedited source, rather than a second copy of what "bundled" means for this one comparison.
+        const expectedServed = modes[mode]
+          ? buildServedFiles({
+              files: modes[mode].files,
+              run: modes[mode].run,
+              importMap: project.config.importMap,
+              visibleNames: Object.keys(modes[mode].files),
+            })
+          : null;
+        const unedited =
+          mode !== 'shared' &&
+          modes[mode] &&
+          Object.keys(visibleFiles).length === Object.keys(modes[mode].files).length &&
+          Object.keys(modes[mode].files).every(name => visibleFiles[name]?.content === expectedServed[name]?.content);
+        const hash = unedited
+          ? `#mode=${mode}`
+          : `#project=${encodeProjectFiles(visibleFiles, modes[mode]?.run)}`;
+        history.replaceState(null, '', hash);
+        return hash.length;
       };
+      // 8KB is nginx's and most reverse proxies' default max request-line/header size (and tailscale serve
+      // sits in front of this very page) - past it a GET for the url can be rejected before this page's own
+      // code ever runs, which looks exactly like "I pasted the link and nothing happened". Chrome's own
+      // limit is far higher, so the failure (when it happens) is someone else's, not this page's, but the
+      // warning is the only thing that can be shown for it from here.
+      const maxSafeHashLength = 8000;
       shareLink.addEventListener('click', async () => {
-        updateHash();
+        const hashLength = updateHash();
+        delete shareLink.dataset.warn;
+        delete shareLink.dataset.copied;
+        // Shown regardless of whether the clipboard write below succeeds: the risk is in the link itself,
+        // not in whether it made it to the clipboard, and clipboard permission denial must not swallow it.
+        if (hashLength > maxSafeHashLength) shareLink.dataset.warn = 'true';
+        // The hash above is already in the address bar regardless of what happens next: clipboard write is
+        // a courtesy, not the point. `navigator.clipboard.writeText` can also hang rather than reject - no
+        // permission prompt shown, no error, nothing - so this races it against a timeout instead of a bare
+        // await, or a hang there reads as the whole button having frozen.
         try {
-          await navigator.clipboard.writeText(location.href);
-          shareLink.dataset.copied = 'true';
-          setTimeout(() => delete shareLink.dataset.copied, 1600);
+          await Promise.race([
+            navigator.clipboard.writeText(location.href),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 2000)),
+          ]);
+          if (!shareLink.dataset.warn) {
+            shareLink.dataset.copied = 'true';
+            setTimeout(() => delete shareLink.dataset.copied, 1600);
+          } else {
+            setTimeout(() => delete shareLink.dataset.warn, 4000);
+          }
         } catch {
-          // Clipboard permission denied or unavailable: the hash is in the address bar regardless.
+          // Clipboard permission denied, unavailable, or timed out: the hash is in the address bar regardless.
+          if (shareLink.dataset.warn) setTimeout(() => delete shareLink.dataset.warn, 4000);
         }
       });
 
@@ -1660,34 +2436,41 @@ console.log(
         modeTabs.prepend(sharedTab);
         mode = 'shared';
         let files;
+        let sharedRun;
         try {
-          files = decodeProjectFiles(projectHashMatch[1]);
+          ({ files, run: sharedRun } = decodeProjectFiles(projectHashMatch[1]));
         } catch (error) {
           status.textContent = `Could not read #project= from the URL: ${error.message}`;
           status.dataset.state = 'error';
           files = null;
         }
         if (files) {
-          loadAssets().then(({ importMapPerPackage, packageMains, host }) => {
+          applyMode('client').then(() => loadAssets()).then(({ importMapPerPackage, packageMains, host }) => {
             const fullImportMap = host.buildFenceImportMap(
               { importMapPerPackage, packageMains },
               new URL(base, location.href).href.replace(/\/$/, ''),
               new URL('./shims', engineUrl).href,
             );
-            visibleNames = Object.keys(files).filter(name => !files[name].hidden);
-            project.config = { importMap: fullImportMap, files };
-            const runs = 'index.html' in files && 'boot.js' in files;
-            preview.htmlFile = files['index.html'] ? 'index.html' : visibleNames.find(name => name.endsWith('.html')) || visibleNames[0];
-            nodePanes.hidden = !runs;
-            fileTree = renderTree(
-              fileTree,
-              Object.fromEntries(Object.entries(files).filter(([name]) => !files[name].hidden)),
+            // A run-configured mode's share link carries the tiny `run` descriptor, not the generated
+            // `boot.js`/`index.html` (see `updateHash`'s comment) - `buildServedFiles` regenerates them from
+            // it, the same function `applyMode` calls for every other mode, not a second copy of the logic.
+            const plainFiles = Object.fromEntries(
+              Object.entries(files)
+                .filter(([name]) => !files[name].hidden)
+                .map(([name, file]) => [name, typeof file === 'string' ? file : file.content]),
             );
+            visibleNames = Object.keys(plainFiles);
+            const served = buildServedFiles({ files: plainFiles, run: sharedRun, importMap: fullImportMap, visibleNames });
+            project.config = { importMap: fullImportMap, files: served };
+            const runs = Boolean(sharedRun);
+            preview.htmlFile = served['index.html'] ? 'index.html' : visibleNames.find(name => name.endsWith('.html')) || visibleNames[0];
+            nodePanes.hidden = !runs;
+            fileTree = renderTree(fileTree, plainFiles);
             openFiles = visibleNames;
             activeFile = visibleNames[0] ?? null;
             if (activeFile) editor.filename = activeFile;
             renderOpenFiles();
-            status.textContent = runs ? 'Running the shared project…' : 'Shared project loaded from the URL.';
+            status.textContent = runs ? (sharedRun?.status ?? 'Running the shared project…') : 'Shared project loaded from the URL.';
             status.dataset.state = runs ? 'running' : 'ok';
             busy.hidden = !runs;
           });
@@ -1883,6 +2666,30 @@ console.log(
       .share-link .material-symbols-outlined { font-size: 18px; }
       .share-link[data-copied] { color: var(--pg-ok); }
       .share-link[data-copied] span:last-child::after { content: ' — copied!'; }
+      /* A link this long has failed to even open, silently, on at least one thing between here and the
+         clipboard (see the comment on `maxSafeHashLength` in the script) - the warning replaces "copied!"
+         rather than stacking beside it, since by then the copy itself did succeed; it's what's in the
+         clipboard that may not work. */
+      .share-link[data-warn] { color: var(--pg-warn, #b45309); }
+      .share-link[data-warn] span:last-child::after { content: ' — copied, but very long: it may not open everywhere'; }
+
+      /* --- generated/readonly files: output a run wrote, shown where the client consumes it (see the message
+         listener that fills `readonlyFiles`) - dimmed and lock-iconed rather than just unwritable, so "you can't
+         edit this" reads at a glance instead of only on the failed keystroke. */
+      [slot="tab"][data-readonly], [role="treeitem"][data-readonly] { opacity: 0.45; }
+      [slot="tab"][data-readonly] .material-symbols-outlined:first-child,
+      [role="treeitem"][data-readonly] .material-symbols-outlined:last-child {
+        font-size: 14px;
+        margin-left: 2px;
+      }
+      /* The whole node_modules subtree (see `folder`'s `data-external`), not file by file: opacity on the
+         folder row and its own group inherits visually to every descendant, so one rule greys all of it. */
+      [role="treeitem"][data-external], [data-external] { opacity: 0.35; }
+      /* Without this, a readonly file inside node_modules dimmed twice - once from its own `data-readonly`,
+         again from the ancestor `data-external` opacity it inherits - landing noticeably darker than the
+         node_modules folder row itself and than external files shown outside it; this cancels the file's
+         own rule back out, so everything under node_modules reads at one, single, even dimness. */
+      [data-external] [role="treeitem"][data-readonly] { opacity: 1; }
 
       /* --- the app grid: the rail, and one column of sections beside it ---------------------------------------- */
       .playground.playground-app {
@@ -2082,6 +2889,13 @@ console.log(
         transition: transform var(--pg-med);
       }
       .playground-app #file-tree [role='treeitem'][data-folder]::before { content: 'expand_more'; }
+      /* `client` and `server` already read as foldable from their own icon (a globe, a server rack) - a
+         second disclosure glyph beside a row that is also the root of the whole tree was one affordance too
+         many for the one thing that most needs to look open-able on sight. */
+      .playground-app #file-tree [role='treeitem'][data-side]::before { content: ''; }
+      /* `node_modules` reads as foldable from its own zip-folder icon, same reasoning as `client`/`server`
+         above - the chevron was a second disclosure cue stacked on a row already shaped like one. */
+      .playground-app #file-tree [role='treeitem'][data-external]::before { content: ''; }
       .playground-app #file-tree [role='treeitem'][aria-expanded='false']::before { transform: rotate(-90deg); }
       .playground-app #file-tree [role='treeitem'][data-folder] { color: var(--pg-fg-2); }
       .playground-app #file-tree [role='treeitem']:hover { color: var(--pg-fg); background: var(--pg-hover); }
@@ -2176,12 +2990,35 @@ console.log(
       #open-files [slot='panel'] { display: none !important; }
 
       /* --- the editor: bare code, a fixed working height in its section ------------------------------------- */
+      .playground-app #editor[hidden] { display: none; }
       .playground-app #editor {
         display: block;
         height: 30rem;
         overflow: hidden;
         background: var(--pg-inset);
       }
+      /* A run's own output (see `#generated-view` in the markup and `openFile`'s swap) - same box, same height
+         as #editor, so swapping between the two causes no layout jump. */
+      .playground-app #generated-view[hidden] { display: none; }
+      .playground-app #generated-view {
+        display: block;
+        height: 30rem;
+        overflow: auto;
+        margin: 0;
+        padding: 0.75rem 1rem;
+        background: var(--pg-inset);
+        color: var(--pg-fg);
+        font: 13px/1.5 var(--pg-mono, monospace);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      /* Syntax colours for `highlightHtml`'s spans - the same four categories CodeMirror's own HTML mode
+         would pick out (tag name, attribute name, attribute value, comment); everything else (text nodes)
+         is deliberately left in the view's own foreground colour, same as unhighlighted code would read. */
+      .playground-app #generated-view .html-tag { color: var(--pg-accent, #569cd6); }
+      .playground-app #generated-view .html-attr { color: var(--pg-warn, #9cdcfe); }
+      .playground-app #generated-view .html-string { color: #ce9178; }
+      .playground-app #generated-view .html-comment { color: var(--pg-muted); font-style: italic; }
 
       /* --- the preview and output sections ------------------------------------------------------------------- */
       /* The status is a row: a state dot and one line of text. The dot follows `data-state`, set by the script. */
