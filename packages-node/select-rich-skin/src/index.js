@@ -8,10 +8,13 @@
  * published API cannot move.
  */
 export { SkinSelectInvoker } from './SkinSelectInvoker.js';
+export { HeroSelectRich } from './HeroSelectRich.js';
 export { MaterialSelectRich } from './MaterialSelectRich.js';
 export { ShoelaceSelectRich } from './ShoelaceSelectRich.js';
 export { BaseUISelectRich } from './BaseUISelectRich.js';
+export { HeroSelectInvoker } from './invokers/HeroSelectInvoker.js';
 export { MaterialSelectInvoker } from './invokers/MaterialSelectInvoker.js';
 export { ShoelaceSelectInvoker } from './invokers/ShoelaceSelectInvoker.js';
 export { BaseUISelectInvoker } from './invokers/BaseUISelectInvoker.js';
 export { materialTokens, shoelaceTokens, baseuiTokens, skinListboxStyles } from './tokens.js';
+export { heroSkinTokens } from './heroSkinTokens.js';

@@ -13,6 +13,19 @@ import { css, html } from 'lit';
  * `SlotMixin(LionButton)`, so keyboard, focus, disabled and the `selectedElement` wiring are the
  * same code as upstream. That is the point of the subclass route — the published API does not move.
  */
+/**
+ * The default chevron's markup, in one place: the base invoker puts it in the `after` slot, the hero's
+ * own invoker draws it inside its own shadow (see HeroSelectInvoker._afterTemplate, which needs a
+ * shadow-internal node because a skin's mask has to switch the svg off, and a shadow root cannot
+ * select inside slotted content).
+ *
+ * A 16x16 box with the chevron on the optical centre: its ink spans y 6.5-10.5 rather than being
+ * centred on 8, because an arrow centred on the box reads as sitting low next to a word. Stroke 1.6
+ * with round joins, in currentColor so it takes the skin's ink.
+ */
+export const CARET_CHEVRON_SVG =
+  '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M4 6.5 8 10.5 12 6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 export class SkinSelectInvoker extends LionSelectInvoker {
   static get styles() {
     return [
@@ -73,8 +86,9 @@ export class SkinSelectInvoker extends LionSelectInvoker {
   renderCaret() {
     const icon = document.createElement('span');
     icon.setAttribute('slot', 'after');
+    icon.setAttribute('class', 'caret');
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = `<svg viewBox="0 0 10 6" width="16" height="10" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    icon.innerHTML = CARET_CHEVRON_SVG;
     return icon;
   }
 

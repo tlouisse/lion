@@ -3,6 +3,7 @@
 import heroGraphic from '../../public/hero-user-interfaces.svg?raw';
 import HomeLayout from "../layouts/HomeLayout.astro";
 import { getEntry } from "astro:content";
+import { HeroSelectRich } from '@lion/select-rich-skin';
 
 // Same convention as TopNav: BASE_URL without its trailing slash, so the headline's door links
 // resolve to /fundamentals/... on a root build and /lion/fundamentals/... under a base.
@@ -44,27 +45,24 @@ const {
                     aria-label is explicit: an accessible name comes from a heading's contents, and the picker's listbox lives
                     inside this one, so without it a screen reader would read the whole option list as part of the heading.
                   -->
-                  <a class="hero-pill" href="#robust">Robust.</a><br><span class="theme-picker">
-                      <button type="button" id="theme-picker-trigger" class="theme-picker__trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="theme-picker-label">
-                          <span id="theme-picker-label" class="theme-picker__value">Flexible.</span>
-                          <svg class="theme-picker__caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                      </button>
+                  <a class="hero-pill hero-pill--bolder" href="#robust">Robust.</a><br><span class="theme-picker">
                       <!--
-                        The theme list is a modal dialog rather than a dropdown inside the headline. Reason, measured: the
-                        headline carries a scroll animation (filter: blur(0)) and .hero-content a transform, and both create a
-                        containing block — so a fixed element here anchored to the h1, not the viewport, and a bottom sheet
-                        came out the size of the heading. A modal dialog is promoted to the top layer and escapes all of
-                        that, and ::backdrop, Escape and focus handling come with it.
-                        On a phone it is a bottom sheet; on a wider screen the script places it under the word.
+                        The door is a real Lion component now: `select-rich` with the hero's own invoker skin. The word
+                        in the headline stays "Flexible." (the invoker's `word`), because it belongs to the sentence;
+                        the choice is shown in the listbox and on the document. Behaviour — keyboard, type-ahead,
+                        focus return, aria-activedescendant, the listbox/option roles — is upstream @lion/ui code, and
+                        the look is a skin, which is the whole point of the demo.
                       -->
-                      <dialog class="theme-picker__sheet" id="theme-picker-list" aria-labelledby="theme-picker-label">
-                          <ul class="theme-picker__options" role="listbox" aria-labelledby="theme-picker-label">
-                              <li role="option" class="theme-picker__option" id="theme-option-lion" data-theme-id="lion" aria-selected="true">Lion <span class="theme-picker__hint">the design system</span></li>
-                              <li role="option" class="theme-picker__option" id="theme-option-material" data-theme-id="material" aria-selected="false">Material <span class="theme-picker__hint">Material Design 3</span></li>
-                              <li role="option" class="theme-picker__option" id="theme-option-shoelace" data-theme-id="shoelace" aria-selected="false">Shoelace <span class="theme-picker__hint">web components</span></li>
-                              <li role="option" class="theme-picker__option" id="theme-option-baseui" data-theme-id="baseui" aria-selected="false">Base UI <span class="theme-picker__hint">unstyled primitives</span></li>
-                          </ul>
-                      </dialog>
+                      <hero-select-rich id="hero-theme" label="Design system" label-sr-only word="Flexible.">
+                          <lion-option .choiceValue=${'lion'} selected>Lion <span class="theme-picker__hint">the design system</span></lion-option>
+                          <lion-option .choiceValue=${'material'}>Material <span class="theme-picker__hint">Material Design 3</span></lion-option>
+                          <lion-option .choiceValue=${'ionic'}>Ionic <span class="theme-picker__hint">the iOS platform look</span></lion-option>
+                          <lion-option .choiceValue=${'fluent'}>Fluent <span class="theme-picker__hint">Microsoft Fluent 2</span></lion-option>
+                          <lion-option .choiceValue=${'carbon'}>Carbon <span class="theme-picker__hint">IBM Carbon</span></lion-option>
+                          <lion-option .choiceValue=${'shoelace'}>Shoelace <span class="theme-picker__hint">web components</span></lion-option>
+                          <lion-option .choiceValue=${'baseui'}>Base UI <span class="theme-picker__hint">unstyled primitives</span></lion-option>
+                          <lion-option .choiceValue=${'primer'}>Primer <span class="theme-picker__hint">GitHub Primer</span></lion-option>
+                      </hero-select-rich>
                   </span><br><a class="hero-pill" href="#user-interfaces">User Interfaces.</a><br><br><a class="hero-pill" href="#everywhere">For Everyone.</a>
               </h1>
               <p class="hero-subtitle">{slogan}</p>
@@ -158,6 +156,22 @@ const {
 
 <script>
   /*
+   * Lion's elements are never in the global registry - they are scoped inside a host - so the hero's own
+   * select-rich has to be defined by its consumer, exactly as the /select-skin/ page does it.
+   */
+  import '@lion/ui/select-rich.js';
+  import { HeroSelectRich } from '@lion/select-rich-skin';
+  import { LionOption } from '@lion/ui/listbox.js';
+
+  customElements.define('hero-select-rich', HeroSelectRich);
+  /*
+   * The options are light-DOM children of the select-rich, and a scoped registry only upgrades what is inside the
+   * host's shadow - so `lion-option` has to be in the global registry for these to upgrade at all. Measured before
+   * this: 0 elements with role=option, and modelValue stayed empty because there was nothing to select.
+   */
+  if (!customElements.get('lion-option')) customElements.define('lion-option', LionOption);
+
+  /*
    * The headline's theme picker. A listbox in the APG sense: a button that opens a list of options, closed by Escape or a
    * click outside, walkable with the arrow keys. Choosing one stores it globally — data-demo-theme on <html> plus
    * localStorage — so a later skin can read one value per document.
@@ -168,11 +182,18 @@ const {
    * Deliberately not data-theme: that is the light/dark choice, written by ThemeInit, and this must not fight it.
    */
   const KEY = 'lion-portal-demo-theme';
-  const trigger = document.getElementById('theme-picker-trigger');
-  const list = document.getElementById('theme-picker-list');
+  const picker = document.getElementById('hero-theme');
 
-  if (trigger && list) {
-    const options = [...list.querySelectorAll('[role="option"]')];
+  if (picker) {
+    /*
+     * The look of the hero's own control, per design system: entirely `HeroSelectRich`'s own job now
+     * (its `skin` property, @lion/select-rich-skin/HeroSelectRich.js). The page used to carry a 70-line
+     * `SKINS` object here, writing up to twenty raw `--hero-*`/`--hero-listbox-*` custom properties by
+     * hand on every selection - that duplicated, in the page, exactly what the component should own.
+     * One assignment is the whole of it now.
+     */
+    const KEY = 'lion-portal-demo-theme';
+    const SKIN_IDS = ['lion', 'material', 'ionic', 'fluent', 'carbon', 'shoelace', 'baseui', 'primer'];
     const read = () => {
       try {
         return localStorage.getItem(KEY);
@@ -187,77 +208,106 @@ const {
         /* the theme is a comfort setting, not a requirement */
       }
     };
-    // Under the word on a wide screen; on a phone the stylesheet makes it a bottom sheet, where position does not matter.
-    const place = () => {
-      if (window.matchMedia('(max-width: 1023px)').matches) {
+    const apply = id => {
+      document.documentElement.dataset.demoTheme = id;
+      picker.skin = id;
+    };
+
+    // `choiceValue` has no attribute to reflect to, so the options' values are set here; the markup's
+    // `selected` is not enough on its own.
+    [...picker.querySelectorAll('lion-option')].forEach((option, index) => {
+      option.choiceValue = SKIN_IDS[index];
+    });
+
+    const stored = read();
+    const initial = stored && SKIN_IDS.includes(stored) ? stored : 'lion';
+    apply(initial);
+    // After the upgrade: setting modelValue before the element and its options exist is a no-op, which is why the
+    // first attempt left it empty.
+    customElements.whenDefined('hero-select-rich').then(() => {
+      picker.modelValue = initial;
+    });
+
+    /*
+     * A frame loop, because nothing else fires reliably: the click lands on the invoker inside the shadow, the
+     * listbox is created on open, and Lion keeps rewriting the box as it re-measures. Observing mutations looked
+     * right and did not run, so while the list is open it is placed every frame - a rect read and two properties
+     * when it is, and nothing at all when it is not.
+     */
+    const follow = () => {
+      const listbox = document.querySelector('lion-options');
+      if (listbox && listbox.getBoundingClientRect().height > 2) placeListbox();
+      requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+
+    /*
+     * Place the listbox under the invoker - but only for the presentations that ARE anchored to the word.
+     * `menu` (Primer) is anchored on every viewport, `card` (Shoelace) is a floating card on a phone and an
+     * anchored card on a wide screen; `sheet`, `panel` and `dialog` are placed entirely by the stylesheet (the
+     * bottom edge, and the centre of the viewport), so writing left/top for them would fight it.
+     *
+     * `presentation` is HeroSelectRich's own read of the skin's `--skin-presentation` token - the same value the
+     * stylesheet branches on, so the page needs no skin-to-presentation map of its own.
+     *
+     * Lion's overlay anchored it elsewhere (x 1036 against the trigger's 594), and the box is fixed now, so its
+     * position is the viewport plus the invoker's own rect - a handful of numbers that cannot be got wrong by an
+     * ancestor.
+     */
+    const placeListbox = () => {
+      const listbox = document.querySelector('lion-options');
+      const invoker = picker.querySelector('hero-select-invoker');
+      if (!listbox || !invoker) return;
+      const presentation = picker.presentation ?? 'sheet';
+      const desktop = window.innerWidth >= 1024;
+      /*
+       * A bottom sheet is a phone pattern and a centred dialog is a dialog anywhere, so on a wide screen every
+       * presentation except `dialog` is anchored under the word the way that language's own menu would be - M3's
+       * menu on a desktop is a menu under its field, not a sheet across the viewport. On a phone only `menu`
+       * stays anchored (Primer's own behaviour on mobile); `sheet`, `panel`, `card` and `dialog` are placed by
+       * the stylesheet, which is where their shape is defined.
+       *
+       * Measured before this rule (desktop 1440, visible tab): lion/material/carbon/baseui sat at 600,240 - the
+       * Lion overlay's own static position - because nothing anchored them and the phone rule does not apply at
+       * that width.
+       */
+      const anchored = presentation === 'menu' || (desktop && presentation !== 'dialog');
+      if (!anchored) {
+        /*
+         * Give the box back to the stylesheet - and note that removing the page's OWN properties is not enough.
+         * Lion writes `right: auto !important; bottom: auto !important` (and sometimes `inset`) onto this node
+         * itself, inline, and an inline important declaration outranks the stylesheet's important one no matter
+         * the specificity. Measured with Base UI on a phone: the sheet rule's `inset: auto 0 0 0 !important` was
+         * in the matched rules and still lost - left 0 came through, `right`/`bottom` stayed auto, so the panel
+         * shrank to its content (181px wide at y 166 instead of full width at the bottom edge).
+         *
+         * All five are cleared, every frame while the list is open, because Lion re-writes them as it
+         * re-measures. This is the same stance the anchored branch takes below, where it re-asserts `inset` itself.
+         */
+        for (const property of ['inset', 'left', 'right', 'top', 'bottom']) {
+          listbox.style.removeProperty(property);
+        }
         return;
       }
-      const rect = trigger.getBoundingClientRect();
-      const sheet = list.getBoundingClientRect();
-      const left = Math.min(rect.left, window.innerWidth - sheet.width - 16);
-      list.style.left = `${Math.max(16, left)}px`;
-      list.style.top = `${rect.bottom + 8}px`;
-    };
-    const open = expanded => {
-      trigger.setAttribute('aria-expanded', String(expanded));
-      if (expanded) {
-        if (!list.open) list.showModal();
-        place();
-        options.find(option => option.getAttribute('aria-selected') === 'true')?.focus();
-      } else if (list.open) {
-        list.close();
-      }
-    };
-    const select = (id, { moveFocus = true } = {}) => {
-      document.documentElement.dataset.demoTheme = id;
-      write(id);
-      options.forEach(option => option.setAttribute('aria-selected', String(option.dataset.themeId === id)));
-      open(false);
-      // Only when a person picked it: the initial call must not focus the trigger, or it would render in its
-      // focus-visible state on every page load (measured as a 12% fill against the resting 7%).
-      if (moveFocus) trigger.focus();
+      const rect = invoker.getBoundingClientRect();
+      const width = listbox.getBoundingClientRect().width || 240;
+      const left = Math.max(16, Math.min(rect.left, window.innerWidth - width - 16));
+      /*
+       * `inset` goes back to auto in the same breath. Lion re-writes it while the list is open, and an inset that
+       * survives is *added* to left/top rather than replaced: measured 1630 = 594 + 1036 and 921 = 370 + 551, i.e.
+       * the list flew off the screen by exactly Lion's own offset.
+       */
+      listbox.style.setProperty('inset', 'auto', 'important');
+      listbox.style.setProperty('left', `${left}px`, 'important');
+      listbox.style.setProperty('top', `${rect.bottom + 8}px`, 'important');
     };
 
-    // The stored choice wins; without one the markup's own default (Lion) stands.
-    const stored = read();
-    select(options.some(option => option.dataset.themeId === stored) ? stored : 'lion', { moveFocus: false });
-
-    trigger.addEventListener('click', () => open(!list.open));
-    options.forEach((option, index) => {
-      option.tabIndex = -1;
-      option.addEventListener('click', () => select(option.dataset.themeId));
-      option.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          select(option.dataset.themeId);
-        } else if (event.key === 'ArrowDown') {
-          event.preventDefault();
-          options[(index + 1) % options.length].focus();
-        } else if (event.key === 'ArrowUp') {
-          event.preventDefault();
-          options[(index - 1 + options.length) % options.length].focus();
-        }
-      });
-    });
-    trigger.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        open(true);
-      } else if (event.key === 'Escape') {
-        open(false);
+    picker.addEventListener('model-value-changed', event => {
+      const id = event.detail?.value ?? picker.modelValue;
+      if (SKIN_IDS.includes(id)) {
+        apply(id);
+        write(id);
       }
-    });
-    // A modal dialog closes itself on Escape; these two keep the trigger's state honest for any other dismissal.
-    list.addEventListener('close', () => {
-      trigger.setAttribute('aria-expanded', 'false');
-      trigger.focus();
-    });
-    list.addEventListener('click', event => {
-      // The dialog element itself is the area outside the listbox: a tap there is a dismissal.
-      if (event.target === list) open(false);
-    });
-    window.addEventListener('resize', () => {
-      if (list.open) place();
     });
   }
 </script>
