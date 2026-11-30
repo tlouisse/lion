@@ -159,7 +159,18 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
           </h2>
           <div slot="content" class="part-body" data-part-body="preview">
             <p id="status" class="status" role="status">Not run yet.</p>
-            <playground-preview id="preview"></playground-preview>
+            <!-- A wrapper the console drawer can be positioned against: the drawer sits over the BOTTOM of the
+                 preview itself, not below it in normal flow, so looking at the running demo and its own console
+                 output never means switching away to the separate "output" part. -->
+            <div class="preview-stage">
+              <playground-preview id="preview"></playground-preview>
+              <button type="button" id="preview-console-toggle" class="preview-console-toggle" aria-expanded="false" aria-controls="preview-console">
+                <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
+                <span>console</span>
+                <span id="preview-console-badge" class="preview-console-badge" hidden></span>
+              </button>
+              <pre id="preview-console" class="preview-console terminal" aria-label="Program output" hidden></pre>
+            </div>
             <!-- A server has no page. In server mode the preview still runs the harness — it is where the server code
                  executes — but it shows nothing worth looking at, so this says where the result is instead. -->
             <div id="no-page" class="no-page">
@@ -271,6 +282,14 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
       const modeNote = document.querySelector('#mode-note');
       const governance = document.querySelector('#governance');
       const busy = document.querySelector('#busy');
+      const previewConsole = document.querySelector('#preview-console');
+      const previewConsoleToggle = document.querySelector('#preview-console-toggle');
+      const previewConsoleBadge = document.querySelector('#preview-console-badge');
+      previewConsoleToggle.addEventListener('click', () => {
+        const open = previewConsoleToggle.getAttribute('aria-expanded') !== 'true';
+        previewConsoleToggle.setAttribute('aria-expanded', String(open));
+        previewConsole.hidden = !open;
+      });
       let fileTree = document.querySelector('#file-tree');
 
       // A tree in Lion today is markup, not a component API: a `demo-tree` holds `role="treeitem"` items and, for
@@ -1851,6 +1870,16 @@ console.log(
           text += entry.stream === 'stderr' ? `! ${entry.text}` : entry.text;
         }
         output.textContent = text;
+        previewConsole.textContent = text;
+        const errorCount = report.log.filter(entry => entry.stream === 'stderr').length;
+        previewConsoleBadge.hidden = errorCount === 0;
+        previewConsoleBadge.textContent = errorCount ? `! ${errorCount}` : '';
+        // Auto-open only on the way from clean to broken - a reader who closed it to look at the demo should
+        // not have it yanked back open on every re-run that happens to still be clean.
+        if (errorCount > 0 && previewConsoleToggle.getAttribute('aria-expanded') !== 'true') {
+          previewConsoleToggle.setAttribute('aria-expanded', 'true');
+          previewConsole.hidden = false;
+        }
         filesList.textContent = '';
         for (const [pathname, content] of Object.entries(report.files || {})) {
           const item = document.createElement('li');
@@ -3143,6 +3172,47 @@ console.log(
         font-family: var(--pg-ui);
         font-size: 13px;
         color: var(--pg-faint);
+      }
+      /* The toggleable console that lives inside the preview itself, not the separate "output" part: it overlays
+         the BOTTOM edge of the running demo so an error is visible without ever switching panels. Collapsed by
+         default and auto-opened on the clean-to-broken transition (see the script), never fought back shut while
+         a reader is deliberately looking at it. */
+      .playground-app .preview-stage { position: relative; }
+      .playground-app .preview-console-toggle {
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border: 1px solid var(--pg-line);
+        border-radius: 999px;
+        background: var(--pg-surface);
+        color: var(--pg-fg-2);
+        font-family: var(--pg-ui);
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .playground-app .preview-console-toggle .material-symbols-outlined { font-size: 16px; }
+      .playground-app .preview-console-badge {
+        border-radius: 999px;
+        padding: 0 6px;
+        background: var(--pg-danger, #c0392b);
+        color: #fff;
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .playground-app .preview-console {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-height: 60%;
+        margin: 0;
+        border-top: 1px solid var(--pg-line);
+        box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.15);
       }
       /* The files the program wrote are the console's footer, on the same code background and text column, divided
          from the output by a hairline. */
