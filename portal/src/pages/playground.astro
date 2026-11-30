@@ -355,7 +355,7 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
           });
         }
         // Every run posts its own output back through here a second time (see the message listener's
-        // `renderTree` call, which injects `client/response.html` into an already-rendered tree) - a full
+        // `renderTree` call, which injects `client/server-generated-index.html` into an already-rendered tree) - a full
         // rebuild with no memory of what was open before it looked, from outside, like a folder you just
         // closed springing back open on its own. `data-path` is what a folder is keyed by across rebuilds
         // (its real project/tree path never collides - two different folders are never the same path), so
@@ -972,7 +972,7 @@ if (violations.length) {
     }
     // The response is parsed the way a browser parses a page from a server: with its declarative shadow roots
     // attached (\`setHTMLUnsafe\`), which \`innerHTML\` would leave as inert templates for hydration to trip over.
-    const response = server.files['/response.html'] || '';
+    const response = server.files['/server-generated-index.html'] || '';
     if (document.body.setHTMLUnsafe) document.body.setHTMLUnsafe(response);
     else document.body.innerHTML = response;
     const browserConsole = (...args) => log.push({ stream: 'browser', text: args.map(String).join(' ') + '\\n' });
@@ -1172,7 +1172,7 @@ console.log(markup);
 
 // The response: the markup, and the data it was rendered from, so the client can take over without a refetch.
 writeFileSync(
-  'response.html',
+  'server-generated-index.html',
   '<div id="app">' + markup + '</div>' +
     '<script type="application/json" id="app-data">' + JSON.stringify(data).replace(/</g, '\\\\u003c') + '<\/script>',
 );
@@ -1401,7 +1401,7 @@ import '../client/app.js';
 const markup = await collectResult(render(html\`<demo-ssr-current-host></demo-ssr-current-host>\`));
 console.log('rendered', markup.length, 'characters of declarative-shadow-DOM markup:');
 console.log(markup);
-writeFileSync('response.html', markup);
+writeFileSync('server-generated-index.html', markup);
 `;
 
       const scopedCurrentHostHydrate = `await customElements.whenDefined('demo-ssr-current-host');
@@ -1714,7 +1714,7 @@ console.log('rendered card-b (hydrated):', cardBMarkup.length, 'chars of declara
 console.log('rendered card-a-ssg (no hydration):', cardASsgMarkup.length, 'chars of declarative shadow DOM');
 console.log('rendered card-b-ssg (no hydration):', cardBSsgMarkup.length, 'chars of declarative shadow DOM');
 writeFileSync(
-  'response.html',
+  'server-generated-index.html',
   currentMarkup + '\\n' + cardAMarkup + '\\n' + cardBMarkup + '\\n' + cardASsgMarkup + '\\n' + cardBSsgMarkup,
 );
 `,
@@ -1921,7 +1921,7 @@ console.log(
         report.files = data.files || {};
         showReport();
         // What the server wrote lands here too, not only in the "Files" list below: a run that writes
-        // `response.html` produced a file the client actually consumes (see `bootSourceFor`'s step 3,
+        // `server-generated-index.html` produced a file the client actually consumes (see `bootSourceFor`'s step 3,
         // `document.body.setHTMLUnsafe(response)`) - showing it only as a byte count in a side panel made
         // it easy to forget it exists at all. It is added under `client/` (where it is consumed, not
         // `server/`, where it was written) and marked readonly: it is the *run's* output, re-created on
@@ -2183,7 +2183,7 @@ console.log(
         // edit that should restart the run) apart from this same event firing because the message listener
         // above just injected the run's own generated output into `project.config` - that reassignment
         // compiles too, but a run that already finished is not a reason to flip its own status back to
-        // "running" (measured: without this check, `response.html` landing in the tree did exactly that).
+        // "running" (measured: without this check, `server-generated-index.html` landing in the tree did exactly that).
         if (modes[mode]?.run && report.exitCode === null && !violations.length && status.dataset.state !== 'running') {
           status.textContent = modes[mode].run.status;
           status.dataset.state = 'running';
