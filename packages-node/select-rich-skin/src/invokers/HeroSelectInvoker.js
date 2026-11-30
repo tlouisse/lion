@@ -54,8 +54,14 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
            * has its own token group rather than sharing the listbox's --skin-font-* and --skin-radius:
            * it stays at the headline's size in every skin (font-size inherit - it is a word in the
            * sentence), and its box differs from the menu's (an M3 filled field is not an M3 menu).
-           * font-style falls back to italic only for Lion: no other skin sets italic, and with only
-           * Roboto 400/500 normal loaded, an inherited italic was synthesised into a slanted Roboto.
+           *
+           * Every fallback here IS the Lion skin, on purpose: it is the default skin (skin="lion" when no
+           * attribute is set), so the first paint of the shadow already shows the final face, ink and box.
+           * The face is a webfont, which is why it is self-hosted and blocking rather than fetched late: with
+           * it arriving from a second origin the word's first paint was Georgia italic (the last name in the
+           * chain) and then flipped to Cormorant - a visible change in hand on the largest type on the page.
+           * See portal/public/styles/fonts.css; the fallback chain here is deliberately the same one the skin
+           * states, so no path through this control paints a face the skin would not.
            */
           font-family: var(--skin-invoker-font-family, 'Cormorant Garamond', 'EB Garamond', Georgia, serif);
           font-style: var(--skin-invoker-font-style, italic);
@@ -66,7 +72,7 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
           /*
            * --skin-invoker-color, not --skin-on-surface: the two need different fallbacks even
            * within the same skin. The invoker sits directly on the dark hero - sometimes with its own
-           * opaque surface-variant behind it (material, shoelace), sometimes with none at all
+           * opaque surface-variant behind it (material, carbon), sometimes with none at all
            * (baseui's --skin-surface-variant: transparent). The listbox always has its own opaque
            * card, so --skin-on-surface there is safe to fix per skin. Here it is not: baseui set
            * --skin-on-surface: #1a1a1a for its listbox's white card, and before this the invoker
@@ -75,15 +81,30 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
            * currentColor is the fallback for exactly this reason: the ink the headline is already
            * drawn in is always readable against the hero, with or without a skin-specific surface.
            */
-          color: var(--skin-invoker-color, currentColor);
+          /*
+           * Black, and on white below: this is the one colour pair that is readable against every
+           * background this word can land on, and it is what "no skin" (Lion's own portal) asks for. The
+           * long note this replaces explained why --skin-invoker-color needs its own fallback, separate
+           * from --skin-on-surface: the invoker can sit on the hero with no surface of its own while a
+           * skin's --skin-on-surface is fixed for its opaque listbox card. That still holds, and Lion now
+           * states both tokens itself, so the pair cannot drift apart.
+           */
+          color: var(--skin-invoker-color, #111111);
 
-          /* The box: Lion's translucent pill unless a skin draws its own control. */
-          background: var(--skin-invoker-surface, color-mix(in srgb, currentColor 8%, transparent));
+          /* The box: Lion's white pill unless a skin draws its own control. */
+          background: var(--skin-invoker-surface, #ffffff);
           border: var(--skin-invoker-border, none);
           border-bottom: var(--skin-invoker-border-bottom, var(--skin-invoker-border, none));
           border-radius: var(--skin-invoker-radius, 0.28em);
           padding: var(--skin-invoker-padding, 0.10em 0.30em);
           box-shadow: var(--skin-invoker-elevation, 0 0.04em 0.18em rgb(0 0 0 / 0.1));
+          /*
+           * Liquid Glass is the only skin that asks for this, and it is the whole point of that skin: the
+           * control is not painted, it is the headline blurred behind it. Unset everywhere else, so no
+           * other language pays for a compositing layer it does not use.
+           */
+          -webkit-backdrop-filter: var(--skin-invoker-backdrop-filter, none);
+          backdrop-filter: var(--skin-invoker-backdrop-filter, none);
           min-height: 0;
 
           display: inline-flex;
@@ -96,8 +117,9 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
 
         :host(:hover),
         :host(:focus-visible) {
-          background: var(--skin-invoker-surface-hover, color-mix(in srgb, currentColor 12%, transparent));
+          background: var(--skin-invoker-surface-hover, #f1f1f1);
         }
+
 
         /*
          * The arrow. It is drawn INSIDE this shadow, not through the after slot the other skins use,
@@ -155,6 +177,7 @@ export class HeroSelectInvoker extends SkinSelectInvoker {
   _afterTemplate() {
     return html`<span id="after-wrapper"><span id="caret" aria-hidden="true"></span></span>`;
   }
+
 
   /** @param {Map<string, unknown>} changed */
   firstUpdated(changed) {

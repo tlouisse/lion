@@ -359,10 +359,6 @@ main {
     color: #ffffff;
 }
 
-.hero .hero-subtitle {
-    color: color-mix(in srgb, #ffffff 72%, transparent);
-}
-
 .hero .blueprint-bg {
     color: color-mix(in srgb, #ffffff 22%, transparent);
 }
@@ -576,34 +572,6 @@ main {
  * It keeps its own fill because the headline paints its text with a gradient and clears the fill: a child that inherited
  * that would be invisible. That is the first declaration below.
  */
-.theme-picker__trigger {
-    -webkit-text-fill-color: currentColor;
-    /* The one word in a different hand: a serif, so the door that opens reads as a different kind of thing than the
-     * three that navigate — and in italic, like Everywhere. Everything else about the trigger stays the headline's own
-     * type. EB Garamond's italic is a real one, loaded as such. */
-    font-family: "Cormorant Garamond", "EB Garamond", Georgia, serif;
-    /* Cormorant runs light, so 600 keeps the word's weight beside three 600 words at 80px. */
-    font-weight: 600;
-    font-style: italic;
-    font-size: inherit;
-    font-weight: inherit;
-    letter-spacing: inherit;
-    line-height: inherit;
-    color: var(--text-primary);
-    background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
-    border: none;
-    border-radius: 0.28em;
-    /* 8px / 24px at the 80px headline: the trigger reads as a control rather than as a tight word. */
-    padding: 0.10em 0.30em;
-    box-shadow: 0 0.04em 0.18em rgb(0 0 0 / 0.10);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.16em;
-    cursor: pointer;
-    vertical-align: baseline;
-    transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 /* The other three words keep the headline's gradient — only the one that opens gets a box. */
 .hero-pill {
     color: inherit;
@@ -659,9 +627,34 @@ hero-select-rich:not(:defined)::before {
     font-family: "Cormorant Garamond", "EB Garamond", Georgia, serif;
     font-style: italic;
     font-weight: 600;
-    background-color: color-mix(in srgb, currentColor 8%, transparent);
+    /*
+     * Painted exactly as the Lion skin's invoker will be - white pill, black ink, same radius, padding and
+     * shadow - because this block only exists to cover the window between the markup and the custom element's
+     * definition. Anything that differs here is a visible jump at upgrade, which is the one thing the cover is
+     * for; the translucent pill it used to draw was the old lion look.
+     */
+    color: #111111;
+    background-color: #ffffff;
     border-radius: 0.28em;
     padding: 0.10em 0.30em;
+    box-shadow: 0 0.04em 0.18em rgb(0 0 0 / 0.18);
+}
+
+/*
+ * And its caret, because the real invoker draws one: without this the word gains an arrow the moment the custom
+ * element upgrades, which is a jump - the one thing this whole block exists to prevent. Same 16px the invoker's
+ * own inline svg carries, and the same 0.16em gap it leaves between itself and the word.
+ */
+hero-select-rich:not(:defined)::after {
+    content: '';
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-left: 0.16em;
+    vertical-align: -2px;
+    background-color: #111111;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /*
@@ -734,12 +727,23 @@ hero-select-rich:not(:defined)::before {
     font-family: var(--skin-font-family, Inter, system-ui, sans-serif);
     font-weight: var(--skin-font-weight, 500);
     font-style: normal;
+    /*
+     * The size is here as well as on the rows, and not for the rows' sake: `--skin-letter-spacing` may be in `em`
+     * (Liquid Glass states -0.01em, MS-DOS 0.02em), and an em length resolves against THIS element's font-size.
+     * Without this line that was the <h1>'s 48px, so a token written for a 20px row computed to 0.96px and a
+     * token written for a 17px row to -0.48px - three times what the skin asked for. Measured after: MS-DOS
+     * 0.40px on its 20px rows, Liquid Glass -0.17px on its 17px.
+     */
+    font-size: var(--skin-font-size, 15px);
     letter-spacing: var(--skin-letter-spacing, 0);
     padding: var(--skin-padding, 6px);
     background: var(--skin-surface, var(--card-bg, var(--surface, #fff)));
     color: var(--skin-on-surface, var(--text-primary));
     border: var(--skin-border, 1px solid var(--border-color));
     border-radius: var(--skin-radius, 10px);
+    /* Liquid Glass again: the card is the page behind it, blurred. `none` for every other language. */
+    -webkit-backdrop-filter: var(--skin-listbox-backdrop-filter, none);
+    backdrop-filter: var(--skin-listbox-backdrop-filter, none);
     box-shadow: var(--skin-elevation, 0 18px 44px rgb(0 0 0 / 0.22));
 }
 
@@ -756,12 +760,14 @@ hero-select-rich:not(:defined)::before {
     justify-content: center;
     box-sizing: border-box;
     padding: var(--skin-option-padding, 10px 12px);
+    /* The trailing check gets a column of its own; the leading edge keeps the skin's own padding. */
+    padding-right: calc(var(--skin-check-room, 0px) + 12px);
     min-height: var(--skin-option-min-height, 0);
     border-radius: var(--skin-option-radius, 8px);
     cursor: pointer;
     font-size: var(--skin-font-size, 15px);
     line-height: var(--skin-line-height, 1.4);
-    /* Rows separated by air (shoelace), by a hairline (base UI) or by nothing (material, lion). */
+    /* Rows separated by a hairline (base UI, carbon), by an inset tone (ionic), or by nothing. */
     margin-bottom: var(--skin-option-gap, 0);
     border-bottom: var(--skin-option-divider, none);
 }
@@ -786,18 +792,48 @@ hero-select-rich:not(:defined)::before {
     background: var(--skin-hover, color-mix(in srgb, var(--text-primary) 10%, transparent));
 }
 
-/* Shoelace's checkmark column: only that skin sets --skin-option-check, everywhere else content stays none. */
-.theme-picker lion-options [role='option'][aria-selected='true']::before {
+/*
+ * The trailing check, on the skins that mark their selection with one (--skin-option-check).
+ */
+
+.theme-picker lion-options [role='option'][aria-selected='true']::after {
     content: var(--skin-option-check, none);
     position: absolute;
-    left: 12px;
+    right: 12px;
     top: 50%;
     transform: translateY(-50%);
+    color: inherit;
+    font-weight: 700;
+}
+
+/*
+ * The leading marker, for the languages that mark the selected row on its edge instead of at its end: Windows 11
+ * puts a 3px rounded accent pill to the left of the row you are on. It is a token rather than a skin-specific
+ * rule, because it is the shape of a mark and not a colour - any language that fills its rows can want it.
+ */
+.theme-picker lion-options [role='option'][aria-selected='true']::before {
+    content: '';
+    display: var(--skin-selected-bar, none);
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    translate: 0 -50%;
+    width: var(--skin-selected-bar-w, 3px);
+    height: var(--skin-selected-bar-h, 42%);
+    border-radius: var(--skin-selected-bar-radius, 2px);
+    background: var(--skin-selected-bar-ink, currentColor);
 }
 
 .theme-picker lion-options .theme-picker__hint {
     display: block;
-    font-weight: 400;
+    /*
+     * The second line of a row is the same language as the first, one step down: it inherits the card's
+     * own face rather than being set in one register for all twenty-four. A global monospace + uppercase here
+     * (it was) made every language's annotation identical, which is exactly the thing this picker is
+     * meant to show - so the tokens carry size and tracking, and the face comes from --skin-font-family.
+     */
+    font-family: var(--skin-hint-font-family, inherit);
+    font-weight: var(--skin-hint-font-weight, 400);
     font-size: var(--skin-hint-size, 12px);
     letter-spacing: var(--skin-hint-letter-spacing, 0);
     /* Secondary ink: the skin's on-surface-variant, or for Lion 85% of the card's ink (0.7 measured too low on
@@ -815,27 +851,31 @@ hero-select-rich:not(:defined)::before {
  * portal can give it a look instead of Lion's flat `#333333` dim.
  */
 .theme-picker hero-select-rich {
-    --overlay-backdrop-color: color-mix(in srgb, #0a0a0a 55%, transparent);
-    --overlay-backdrop-filter: blur(6px) saturate(1.1);
+    /*
+     * 72% rather than 55%: on the hero the dimmed page has plenty of bright type behind the sheet, and at 55% the
+     * sheet's own rows were competing with it. Liquid Glass still states its own, lighter scrim (that is the
+     * material's point) but it went up too, 0.28 -> 0.36, so the step between the shapes is not a jump.
+     */
+    --overlay-backdrop-color: var(--skin-overlay-backdrop-color, color-mix(in srgb, #08080a 72%, transparent));
+    --overlay-backdrop-filter: var(--skin-overlay-backdrop-filter, blur(8px) saturate(1.1));
 }
 
 /*
- * HOW the list is presented. Five shapes, and the one axis that makes eight skins read as different products
- * rather than one list in eight palettes:
+ * HOW the list is presented. Four shapes, and the other axis that makes twenty-four skins read as different
+ * products rather than one list in thirteen palettes:
  *
  *   menu    anchored under the word, on every viewport (Primer - GitHub does not sheet a picker on a phone)
- *   card    floating near it, with a margin all around (Shoelace)
  *   sheet   a bottom sheet, edge to edge (Lion, Material's modal sheet, Carbon's square one)
  *   panel   a bare panel at the bottom edge, no corners (Base UI)
- *   dialog  a centred dialog (Ionic/iOS's alert-style chooser, Fluent's Dialog)
+ *   dialog  a centred dialog (Ionic/iOS's alert-style chooser, Fluent's Dialog, both Windows eras' about box)
  *
  * The skin picks one with `--skin-presentation` (heroSkinTokens.js) and `HeroSelectRich` mirrors the resolved
  * value onto `data-presentation` on the host, because CSS cannot select on a custom property's value. The
  * geometry that follows from it - radius, padding, max-width, drag handle - comes from that same skin's
  * `--skin-overlay-*` tokens, so a new language is a token block and nothing else.
  *
- * `menu` and `card` on a wide screen are placed by the page's script, which is why only the CSS-placed
- * presentations appear here: the script reads `picker.presentation` and skips anchoring for the rest.
+ * `menu`, and every shape on a wide screen, is placed by the page's script: it reads `picker.presentation`
+ * and skips anchoring for the ones the stylesheet places.
  */
 .theme-picker hero-select-rich[data-presentation='dialog'] lion-options {
     /*
@@ -863,6 +903,124 @@ hero-select-rich:not(:defined)::before {
 }
 
 /*
+ * How it arrives, and how it leaves. `translate` and `scale` are animated rather than `transform`, because
+ * the centred dialog already spends `transform` on its own centring - the two properties do not fight, so
+ * one set of transitions covers all five shapes.
+ *
+ * @starting-style is what makes a discrete change (Lion toggles the node into and out of the tree) run a
+ * transition at all: it supplies the "before" frame for an element that has no previous computed style.
+ * Same mechanism the backdrop below already uses, for the same reason.
+ */
+.theme-picker lion-options,
+.theme-picker lion-options[style] {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transition:
+        opacity 160ms cubic-bezier(0.4, 0, 0.2, 1),
+        translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        scale 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    @starting-style {
+        opacity: 0;
+        /*
+         * It starts a little above where it will land and settles down onto it - a sheet onto the bottom edge,
+         * the anchored list onto the word it belongs to. Every skin states how far, in
+         * heroSkinTokens.js; this fallback is the same order of magnitude for a skin that states nothing.
+         *
+         * It used to be a rise from below, and only some skins did it: measured, lion and primer started 6px
+         * *above* their resting place (fallback) while material started 28px below and climbed, so two lists in
+         * the same picker arrived in opposite directions depending on which language was selected.
+         */
+        translate: 0 var(--skin-enter-translate, -18px);
+    }
+}
+
+/* The dialog grows into place instead of sliding: it has no edge to come from. */
+.theme-picker hero-select-rich[data-presentation='dialog'] lion-options {
+    @starting-style {
+        opacity: 0;
+        translate: 0 0;
+        scale: 0.94;
+    }
+}
+
+/*
+ * The rows come in one after another, 18ms apart, which reads as the list being written rather than painted. The
+ * delays are spelled out per row; the last of the twenty-four lands at 414ms, which is past the bottom of the
+ * viewport for most of them and is why the wave reads as a fade-in down the list rather than a queue.
+ */
+.theme-picker lion-options [role='option'] {
+    animation: picker-row-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.theme-picker lion-options [role='option']:nth-child(1) { animation-delay: 0ms; }
+.theme-picker lion-options [role='option']:nth-child(2) { animation-delay: 18ms; }
+.theme-picker lion-options [role='option']:nth-child(3) { animation-delay: 36ms; }
+.theme-picker lion-options [role='option']:nth-child(4) { animation-delay: 54ms; }
+.theme-picker lion-options [role='option']:nth-child(5) { animation-delay: 72ms; }
+.theme-picker lion-options [role='option']:nth-child(6) { animation-delay: 90ms; }
+.theme-picker lion-options [role='option']:nth-child(7) { animation-delay: 108ms; }
+.theme-picker lion-options [role='option']:nth-child(8) { animation-delay: 126ms; }
+.theme-picker lion-options [role='option']:nth-child(9) { animation-delay: 144ms; }
+.theme-picker lion-options [role='option']:nth-child(10) { animation-delay: 162ms; }
+.theme-picker lion-options [role='option']:nth-child(11) { animation-delay: 180ms; }
+.theme-picker lion-options [role='option']:nth-child(12) { animation-delay: 198ms; }
+.theme-picker lion-options [role='option']:nth-child(13) { animation-delay: 216ms; }
+.theme-picker lion-options [role='option']:nth-child(14) { animation-delay: 234ms; }
+.theme-picker lion-options [role='option']:nth-child(15) { animation-delay: 252ms; }
+.theme-picker lion-options [role='option']:nth-child(16) { animation-delay: 270ms; }
+.theme-picker lion-options [role='option']:nth-child(17) { animation-delay: 288ms; }
+.theme-picker lion-options [role='option']:nth-child(18) { animation-delay: 306ms; }
+.theme-picker lion-options [role='option']:nth-child(19) { animation-delay: 324ms; }
+.theme-picker lion-options [role='option']:nth-child(20) { animation-delay: 342ms; }
+.theme-picker lion-options [role='option']:nth-child(21) { animation-delay: 360ms; }
+.theme-picker lion-options [role='option']:nth-child(22) { animation-delay: 378ms; }
+.theme-picker lion-options [role='option']:nth-child(23) { animation-delay: 396ms; }
+.theme-picker lion-options [role='option']:nth-child(24) { animation-delay: 414ms; }
+
+@keyframes picker-row-in {
+    from {
+        opacity: 0;
+        translate: 0 4px;
+    }
+}
+
+/* The chosen row's mark arrives with a small pop, and only when it appears. */
+.theme-picker lion-options [role='option'][aria-selected='true']::after {
+    animation: picker-check-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes picker-check-in {
+    from {
+        opacity: 0;
+        scale: 0.5;
+    }
+}
+
+/* A row answers the pointer: a fill, in the tone the skin uses for it. */
+.theme-picker lion-options [role='option'] {
+    transition:
+        background-color 120ms ease-out,
+        box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 120ms ease-out;
+}
+
+/* The closed control answers a press, not only a hover. */
+.theme-picker hero-select-invoker:active {
+    translate: 0 var(--skin-press-translate, 0.02em);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-picker lion-options,
+    .theme-picker lion-options [role='option'],
+    .theme-picker lion-options [role='option'][aria-selected='true']::after,
+    .theme-picker hero-select-invoker {
+        animation: none;
+        transition: none;
+    }
+}
+
+/*
  * On a phone. The bottom-edge shapes are the default here, and the other two override their own placement; the
  * attribute selectors are more specific than the base rule, so the order of these blocks does not matter and
  * neither does the base rule's own !important.
@@ -880,16 +1038,27 @@ hero-select-rich:not(:defined)::before {
         padding: var(--skin-overlay-padding, 10px 10px calc(10px + env(safe-area-inset-bottom, 0px)));
     }
 
-    /* Shoelace's floating card: the same footprint lifted off all three edges. */
-    .theme-picker hero-select-rich[data-presentation='card'] lion-options {
-        inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px !important;
+    /*
+     * The sheet is dragged, so it must not hand that gesture back to the browser: `overscroll-behavior: contain`
+     * stops the drag that leaves the top of the list from chaining out into the page - which on Android is the
+     * pull-to-refresh spinner. `touch-action: pan-y` keeps the list's own scrolling, and the drag is taken over
+     * in script only when the list is already at `scrollTop` 0 and the thumb is still going down; see the
+     * gesture block in the page's script.
+     */
+    .theme-picker lion-options {
+        overscroll-behavior: contain;
+        touch-action: pan-y;
     }
 
     /* Primer's remaining anchored menu: no bottom anchor at all, so the page's own left/top stands. */
     .theme-picker hero-select-rich[data-presentation='menu'] lion-options {
         inset: auto !important;
         max-width: var(--skin-overlay-max-width, 320px);
-        max-height: min(50vh, 340px);
+        /*
+         * Capped rather than grown: thirteen rows are ~600px, and an anchored menu that tall would swallow the page.
+         * It scrolls instead, and the drag's "at the top of the list" rule means the list keeps its own gesture.
+         */
+        max-height: min(60vh, 420px);
     }
 
     /* Material's modal sheet is the only one that announces itself with a drag handle. */
@@ -904,11 +1073,6 @@ hero-select-rich:not(:defined)::before {
     }
 }
 
-.theme-picker__trigger:hover,
-.theme-picker__trigger:focus-visible {
-    background-color: color-mix(in srgb, var(--text-primary) 12%, transparent);
-}
-
 /*
  * The other three words are doors as well: Robust. links to the quality-engineering rationales, User Interfaces. to the
  * systems, Everywhere. to the principles. They wear the same pill as the combobox — one shape for every door in the
@@ -917,107 +1081,6 @@ hero-select-rich:not(:defined)::before {
 .hero-pill {
     text-decoration: none;
     color: var(--text-primary);
-}
-
-.theme-picker__caret {
-    /* 19.2 x 12px at 80px (was 12.8 x 8): the chevron is what says this opens, so it gets read. */
-    width: 0.24em;
-    height: 0.15em;
-    flex: 0 0 auto;
-    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.theme-picker__trigger[aria-expanded='true'] .theme-picker__caret {
-    transform: rotate(180deg);
-}
-
-.theme-picker__sheet {
-    /* A modal dialog, so it lives in the top layer: the headline's scroll animation and .hero-content's transform both
-     * create a containing block, and anything positioned inside them anchors to those instead of the viewport. */
-    margin: 0;
-    padding: 6px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: var(--card-bg);
-    color: var(--text-primary);
-    box-shadow: 0 18px 44px rgb(0 0 0 / 0.22);
-    max-width: none;
-    max-height: none;
-    width: max-content;
-    -webkit-text-fill-color: currentColor;
-}
-
-.theme-picker__sheet::backdrop {
-    background: rgb(0 0 0 / 0.4);
-    transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    @starting-style {
-        opacity: 0;
-    }
-}
-
-.theme-picker__options {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    min-width: 280px;
-}
-
-.theme-picker__sheet {
-    transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-    @starting-style {
-        opacity: 0;
-    }
-}
-
-.theme-picker__option {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: normal;
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.theme-picker__option:hover,
-.theme-picker__option:focus-visible {
-    background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
-    outline: none;
-}
-
-.theme-picker__option[aria-selected='true'] {
-    background-color: color-mix(in srgb, var(--text-primary) 12%, transparent);
-}
-
-@media (max-width: 1023px) {
-    .theme-picker__sheet {
-        position: fixed;
-        inset: auto 0 0 0;
-        width: auto;
-        max-height: 70vh;
-        overflow-y: auto;
-        padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
-        border-radius: 16px 16px 0 0;
-        border-bottom: none;
-        box-shadow: 0 -14px 36px rgb(0 0 0 / 0.24);
-        transform: translateY(100%);
-        @starting-style {
-            transform: translateY(100%);
-        }
-    }
-
-    .theme-picker__sheet[open] {
-        transform: translateY(0);
-    }
-
-    .theme-picker__option {
-        padding: 14px 12px;
-        font-size: 15px;
-    }
 }
 
 .theme-picker__hint {
@@ -1149,16 +1212,6 @@ hero-select-rich:not(:defined)::before {
 
 .term__link:hover {
     opacity: 0.7;
-}
-
-.hero-subtitle {
-    text-wrap: balance;
-    font-size: 1.25rem;
-    color: var(--text-secondary);
-    max-width: 540px;
-    /* A little air between the 80px headline and this line: it sat directly against the last headline line. */
-    margin: 16px auto 40px;
-    font-weight: 300;
 }
 
 .cta-group {
@@ -1328,10 +1381,6 @@ hero-select-rich:not(:defined)::before {
     
     .hero-content {
         text-align: center;
-    }
-    
-    .hero-subtitle {
-        margin: 16px auto 40px;
     }
     
     .cta-group {
@@ -1662,14 +1711,6 @@ html {
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
-    }
-}
-
-
-@media (prefers-reduced-motion: reduce) {
-    .theme-picker__sheet,
-    .theme-picker__sheet::backdrop {
-        transition: none;
     }
 }
 

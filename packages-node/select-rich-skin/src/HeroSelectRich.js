@@ -83,14 +83,14 @@ export class HeroSelectRich extends LionSelectRich {
      * The design system to render as, mirrored onto `--skin-*` custom properties by `heroSkinTokens`.
      * `'lion'` (the default) sets no tokens: the invoker's own CSS fallbacks are already the headline's pill, so
      * "by default it is styled as the current element" holds by construction.
-     * @type {'lion' | 'material' | 'shoelace' | 'baseui' | 'ionic' | 'fluent' | 'carbon' | 'primer'}
+     * @type {'lion' | 'material' | 'ionic' | 'fluent' | 'carbon' | 'baseui' | 'primer'}
      */
     this.skin = 'lion';
   }
 
   /**
-   * How the option list is presented: `menu` (anchored to the word), `card` (floating near it), `sheet`
-   * (bottom sheet), `panel` (bare edge-to-edge panel) or `dialog` (centred dialog). Read from the resolved
+   * How the option list is presented: `menu` (anchored to the word), `sheet` (bottom sheet), `panel`
+   * (bare edge-to-edge panel) or `dialog` (centred dialog). Read from the resolved
    * `--skin-presentation` the skin sets (heroSkinTokens.js); `sheet` is the fallback for `skin="lion"`, which
    * sets nothing.
    *
@@ -98,7 +98,7 @@ export class HeroSelectRich extends LionSelectRich {
    * selector for "what is this custom property set to". Every consumer (the portal's stylesheet, the page's
    * placement script) selects on the attribute instead of carrying a second skin-to-presentation map.
    *
-   * @type {'menu' | 'card' | 'sheet' | 'panel' | 'dialog'}
+   * @type {'menu' | 'sheet' | 'panel' | 'dialog'}
    */
   get presentation() {
     return /** @type {any} */ (this.dataset).presentation || 'sheet';
