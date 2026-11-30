@@ -362,7 +362,13 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
         const folder = (parent, name, node, depth, path) => {
           const side = depth === 0 ? sides[name] : undefined;
           const isExternalFolder = name === 'node_modules';
-          const item = treeItem(parent, name, side ? side[0] : isExternalFolder ? 'folder_zip' : 'folder_open');
+          // Displayed as "deps", never "node_modules": every file under here is actually served by the
+          // /deps/* middleware below (see the `isPackageName` comment a few lines down) - the real
+          // `node_modules/...` segment is only this tree-builder's own grouping key, carried over from
+          // playground-elements' own node_modules dependency scan, and showing that literal name read as a
+          // promise ("this exists at /node_modules/...") that the deployed static site cannot keep.
+          const displayName = isExternalFolder ? 'deps' : name;
+          const item = treeItem(parent, displayName, side ? side[0] : isExternalFolder ? 'folder_zip' : 'folder_open');
           item.dataset.folder = '';
           item.dataset.path = path;
           // `node_modules` folds shut by default (everything else opens by default) - it is the one folder
@@ -422,7 +428,7 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
               item.dataset.file = child.file;
               if (isPackageName) {
                 item.dataset.readonly = '';
-                item.title = `${part}: fetched from node_modules, read-only`;
+                item.title = `${part}: fetched from /deps, read-only`;
                 item.addEventListener('click', () => {
                   openFile(child.file);
                 });
