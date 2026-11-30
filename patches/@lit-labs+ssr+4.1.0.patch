@@ -1,8 +1,26 @@
 diff --git a/node_modules/@lit-labs/ssr/lib/element-renderer.js b/node_modules/@lit-labs/ssr/lib/element-renderer.js
-index f090271..b4ddae3 100644
+index f090271..3b40eed 100644
 --- a/node_modules/@lit-labs/ssr/lib/element-renderer.js
 +++ b/node_modules/@lit-labs/ssr/lib/element-renderer.js
-@@ -171,7 +171,11 @@ export class FallbackRenderer extends ElementRenderer {
+@@ -17,7 +17,16 @@ export const getElementRenderer = ({ elementRenderers }, tagName, ceClass = cust
+     // custom elements with a `client-only` attribute, so punting for now.
+     for (const renderer of elementRenderers) {
+         if (renderer.matchesClass(ceClass, tagName, attributes)) {
+-            return new renderer(tagName);
++            // --- scoped-registry patch (patches/@lit-labs+ssr+*.patch) ---
++            // `ceClass` was resolved (possibly against a host's scoped registry - see render-value.js's
++            // own half of this patch) purely to decide WHICH RENDERER TYPE applies here; the renderer's
++            // own constructor then threw that decision away and re-derived its OWN element instance by
++            // looking the tag name back up against the single global `customElements` (see
++            // LitElementRenderer's constructor) - silently discarding everything the scoped lookup just
++            // established. Passing `ceClass` straight through means the renderer instantiates the SAME
++            // class that was actually resolved, not whatever the global registry happens to have under
++            // this tag name.
++            return new renderer(tagName, ceClass);
+         }
+     }
+     return new FallbackRenderer(tagName);
+@@ -171,7 +180,11 @@ export class FallbackRenderer extends ElementRenderer {
      }
      setAttribute(name, value) {
          // Browser turns all HTML attributes to lowercase.
@@ -15,8 +33,25 @@ index f090271..b4ddae3 100644
      }
      renderAttributes() {
          const result = [];
+diff --git a/node_modules/@lit-labs/ssr/lib/lit-element-renderer.js b/node_modules/@lit-labs/ssr/lib/lit-element-renderer.js
+index 7ddf73d..b813c78 100644
+--- a/node_modules/@lit-labs/ssr/lib/lit-element-renderer.js
++++ b/node_modules/@lit-labs/ssr/lib/lit-element-renderer.js
+@@ -28,10 +28,10 @@ export class LitElementRenderer extends ElementRenderer {
+         // This property needs to remain unminified.
+         return ctor['_$litElement$'];
+     }
+-    constructor(tagName) {
++    constructor(tagName, ceClass = customElements.get(tagName)) {
+         super(tagName);
+         this._disabled = false;
+-        this.element = new (customElements.get(this.tagName))();
++        this.element = new ceClass();
+         // Reflect internals AOM attributes back to the DOM prior to hydration to
+         // ensure search bots can accurately parse element semantics prior to
+         // hydration. This is called whenever an instance of ElementInternals is
 diff --git a/node_modules/@lit-labs/ssr/lib/render-value.js b/node_modules/@lit-labs/ssr/lib/render-value.js
-index 0ad6d65..3bc2fa9 100644
+index 0ad6d65..691e9a3 100644
 --- a/node_modules/@lit-labs/ssr/lib/render-value.js
 +++ b/node_modules/@lit-labs/ssr/lib/render-value.js
 @@ -3,7 +3,7 @@ import { nothing, noChange } from 'lit';
@@ -100,3 +135,29 @@ index 0ad6d65..3bc2fa9 100644
                  });
                  break;
              }
+@@ -587,8 +626,24 @@ And the inner template was:
+                 // need to return a thunk function so that we mutate the renderInfo
+                 // state at the right time during the render.
+                 renderResult.push(() => {
++                    // --- scoped-registry patch (patches/@lit-labs+ssr+*.patch) ---
++                    // `op.ctor` was resolved ONCE, against the single global `customElements`, the first
++                    // time this template's opcodes were ever built (see getTemplateOpcodes above) - and
++                    // then cached forever on the template, shared by every host that ever renders it. Two
++                    // hosts scoping the SAME tag name to two DIFFERENT classes could never both be right:
++                    // whichever host happened to trigger that first opcode build "won" the tag name for
++                    // every host, forever, for the life of the process.
++                    // The fix: re-resolve the constructor on every render, against whichever custom-element
++                    // host this tag is actually nested under right now (if any), before falling back to the
++                    // cached/global one. A host opts in by exposing a `.registry` with a scoped-elements-
++                    // registry shape (`.get(tagName)` - e.g. `@lit-labs/ssr-dom-shim`'s
++                    // `CustomElementRegistry`, created per-instance rather than aliased to the global); a
++                    // host that does not is rendered exactly as before.
++                    const scopedHost = renderInfo.customElementHostStack.at(-1);
++                    const scopedCtor = scopedHost?.element?.registry?.get?.(op.tagName);
++                    const resolvedCtor = scopedCtor ?? op.ctor;
+                     // Instantiate the element and its renderer
+-                    const instance = getElementRenderer(renderInfo, op.tagName, op.ctor, op.staticAttributes);
++                    const instance = getElementRenderer(renderInfo, op.tagName, resolvedCtor, op.staticAttributes);
+                     if (instance.element) {
+                         addElementToEventPath(instance.element, renderInfo);
+                         renderInfo.eventTargetStack.push(instance.element);

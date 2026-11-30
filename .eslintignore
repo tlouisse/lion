@@ -17,6 +17,8 @@ _demos
 /docs/_assets/scoped-custom-element-registry.min.js
 /docs/_assets/scoped-custom-element-registry.min.js.map
 /docs/_merged_assets/scoped-custom-element-registry.min.js
+packages/ui/components/core/test/scoped-registry-v1/scoped-custom-element-registry.min.js
+packages-node/scoped-registry-hybrid-polyfill/dist/
 /src/components/shared/
 /src/components/UIMainNav/
 prev-portal/

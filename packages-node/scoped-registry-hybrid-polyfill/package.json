@@ -1,0 +1,24 @@
+{
+  "private": true,
+  "name": "@lion/scoped-registry-hybrid-polyfill",
+  "version": "0.1.0",
+  "description": "A patch on top of the vendored spec 1.x scoped-custom-element-registry polyfill: aliases the 0.x `registry`/`customElements` option keys to `customElementRegistry` on `Document#importNode`/`createElement`/`createElementNS`, the same way the 1.x polyfill's own `Element#attachShadow` already does - so an old (0.x-shaped) `ScopedElementsMixin` keeps working under the 1.x polyfill for everything except what the mixin itself still has to detect (see README).",
+  "license": "MIT",
+  "author": "ing-bank",
+  "homepage": "https://github.com/ing-bank/lion/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ing-bank/lion.git",
+    "directory": "packages-node/scoped-registry-hybrid-polyfill"
+  },
+  "type": "module",
+  "main": "./dist/scoped-registry-hybrid.min.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test-node/*.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.4",
+    "playwright": "^1.64.1"
+  }
+}
