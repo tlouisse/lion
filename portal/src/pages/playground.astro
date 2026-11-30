@@ -958,6 +958,21 @@ if (violations.length) {
     else document.body.innerHTML = response;
     const browserConsole = (...args) => log.push({ stream: 'browser', text: args.map(String).join(' ') + '\\n' });
     globalThis.console = { log: browserConsole, info: browserConsole, debug: browserConsole, warn: browserConsole, error: browserConsole };
+    // Lit schedules its actual DOM update in a microtask/rAF, outside the synchronous import() below - a throw
+    // there (the importNode TypeError scoped-b's note points at, for one) never reaches the try/catch around
+    // the import call below, so without this it is only ever visible in the real devtools console, never in
+    // this panel's own Output - exactly the gap this demo's own hydrate.js notes have to tell a reader to go
+    // look for manually. Forwarded the same way a caught error already is, stream 'stderr' so it is marked
+    // with '!' the same way.
+    window.addEventListener('error', event => {
+      const detail = event.error && event.error.stack ? event.error.stack : event.message;
+      log.push({ stream: 'stderr', text: 'uncaught: ' + detail + '\\n' });
+    });
+    window.addEventListener('unhandledrejection', event => {
+      const reason = event.reason;
+      const detail = reason && reason.stack ? reason.stack : String(reason);
+      log.push({ stream: 'stderr', text: 'unhandled rejection: ' + detail + '\\n' });
+    });
     try {
       await import(new URL(hydrate, location.href).href);
     } catch (error) {
