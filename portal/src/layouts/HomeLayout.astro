@@ -23,6 +23,12 @@ const { title } = Astro.props;
     <link rel="icon" type="image/svg+xml" href=`${base}/favicon.svg` />
     <meta name="generator" content={Astro.generator} />
 
+    <!--
+      The hero word's own face, self-hosted with font-display: block so it is never swapped in after a first
+      paint in a different hand. Preloaded because it is above the fold and large (see public/styles/fonts.css).
+    -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href={`${base}/fonts/cormorant-garamond-italic-latin.woff2`} />
+    <link rel="stylesheet" href={`${base}/styles/fonts.css`} />
     <link rel="stylesheet" href={`${base}/styles/theme.css`} />
     <link rel="stylesheet" href=`${base}/styles/styles.css`>
     <link rel="stylesheet" href=`${base}/styles/components.css`>
@@ -35,8 +41,21 @@ const { title } = Astro.props;
       face) and IBM Plex Sans for Carbon. Without Roboto there was nothing to load that name, so the Material
       listbox fell back to `system-ui` - the same fallback Shoelace and Base UI used, making them look identical.
       Plex is the one language here whose type is not a neutral grotesque, so it is loaded rather than faked.
+
+      Cormorant Garamond and EB Garamond are no longer asked for here: the Cormorant italic the hero word uses
+      is self-hosted (public/styles/fonts.css) so that it cannot arrive after the first paint. EB Garamond was
+      only ever the second name in that fallback chain, and a fallback that is never reached does not need a
+      download - the chain still names it, so a machine with it installed still uses it.
     -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@600;700;800&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,500;1,600&family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Roboto:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <!--
+      Four more, for the five desktop eras the picker now offers, each standing in for a face that cannot be
+      shipped: Pixelify Sans for MS Sans Serif (a bitmap with no webfont), Open Sans for Tahoma, Source Sans 3
+      for Segoe UI, and VT323 for the VGA 8x16 the DOS menus drew with. Inter and the system stacks carry
+      Windows 11, whose Segoe UI Variable is the closest thing to Inter of the five. Public Sans and Lato are
+      the real faces of two of the newer languages - USWDS and Semantic UI both publish them - so those two are
+      the only skins here that render in their own typeface rather than a stand-in.
+    -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Manrope:wght@600;700;800&family=Roboto:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=Pixelify+Sans:wght@400;500&family=VT323&family=Open+Sans:wght@400;600&family=Source+Sans+3:wght@400;600&family=Public+Sans:wght@400;600&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 
 
     <SEO
