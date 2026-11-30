@@ -705,8 +705,8 @@ export default {
     "./src/autosize.js": "node_modules/autosize/src/autosize.js"
   },
   "ibantools": {
-    "./build/ibantools.js": "node_modules/ibantools/build/ibantools.js",
-    "./jsnext/ibantools.js": "node_modules/ibantools/jsnext/ibantools.js"
+    "./jsnext/ibantools.js": "node_modules/ibantools/jsnext/ibantools.js",
+    "./build/ibantools.js": "node_modules/ibantools/build/ibantools.js"
   },
   "lit": {
     ".": "node_modules/lit/index.js",

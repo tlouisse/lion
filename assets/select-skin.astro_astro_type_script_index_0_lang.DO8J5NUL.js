@@ -1,4 +1,4 @@
-import{i as r,b as t}from"./lit-element.BOikny4r.js";import{S as o,m as i,s as a,b as l}from"./tokens.sfTKiKGz.js";import{L as s}from"./LionSelectRich.QsMDde2n.js";class c extends o{static get styles(){return[...super.styles,i,r`
+import{i as r,b as t}from"./lit-element.BOikny4r.js";import{S as o,m as i,s as a,b as l}from"./tokens.DEMvAlVI.js";import{L as s}from"./LionSelectRich.QsMDde2n.js";class c extends o{static get styles(){return[...super.styles,i,r`
         :host {
           min-height: 56px;
           padding: 0 16px;
