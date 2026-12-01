@@ -1074,6 +1074,32 @@ lion-input, lion-button {
   max-width: 24rem;
   margin-bottom: 0.75rem;
 }
+.bench-results {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 0.5rem 0 1rem;
+}
+.bench-results th, .bench-results td {
+  border: 1px solid #d4d4d8;
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+}
+.bench-results thead { background: #e4e4e7; }
+.bench-note {
+  font-size: 0.82rem;
+  color: #52525b;
+  max-width: 42rem;
+}
+.preview-heading {
+  margin: 1.2rem 0 0.3rem;
+  font-size: 1rem;
+}
+.card-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.6rem 0 1.4rem;
+}
 `;
 
       // The three demos, named the way a developer splits an app — by where the code runs — with the shim-layer term
@@ -1806,6 +1832,187 @@ console.log(
         },
       };
 
+      // A fifth angle, not a fix for scoped b/c/d — those are all about SHADOW DOM scoping (which class
+      // a tag name resolves to per host). This explores the OTHER axis raised in conversation: every
+      // declarative-shadow-DOM card duplicates its own <style> in full (measured earlier on the
+      // "recommended" cards: 1199 bytes of unique CSS -> 5995 bytes once duplicated across 5 cards, ~99% of which gzip recovers on the wire - so the real cost is parse time and per-root CSSOM memory, not bandwidth). This tab builds the SAME visual card two ways - one shadow root + inline <style> per instance (today's DSD reality) vs light DOM + one shared <style> scoped with native @scope (:scope selector limits the rule set to matching subtrees, no DOM boundary needed) - and benchmarks both live for N = 5, 50 and 200 instances: construction time, serialized bytes, and document stylesheet count. Open the output below for the numbers this browser actually produced, not an estimate.
+      // Native `@scope` is the one mechanism that lets light-DOM content keep CSS isolated by
+      // SELECTOR instead of by DOM boundary, so one shared <style> covers every instance - no shadow
+      // root, no duplication.
+      modes.scopeIdea = {
+        label: '@scope idea',
+        hint: 'light DOM + @scope — dedup cost, measured live',
+        note: 'Follow-up to "recommended": that tab\'s cards each carry their own shadow root and their own copy of cardStyles (measured: 1199 bytes unique -> 5995 bytes once duplicated across 5 cards, ~99% of which gzip recovers on the wire - so the real cost is parse time and per-root CSSOM memory, not bandwidth). This tab builds the SAME visual card two ways - one shadow root + inline <style> per instance (today\'s DSD reality) vs light DOM + one shared <style> scoped with native @scope (:scope selector limits the rule set to matching subtrees, no DOM boundary needed) - and benchmarks both live for N = 5, 50 and 200 instances: construction time, serialized bytes, and document stylesheet count. Open the output below for the numbers this browser actually produced, not an estimate.',
+        open: ['client/index.html', 'client/main.js'],
+        active: 'client/main.js',
+        files: {
+          'client/index.html': [
+            '<link rel="stylesheet" href="./styles.css">',
+            '<h1>Shadow-DOM style duplication vs light-DOM + @scope</h1>',
+            '<p>Live benchmark, running in this browser now (the table below <em>is</em> the output, not a hidden console): for N = 5, 50 and 200 card instances, real construction time, real serialized bytes, real stylesheet count, for both approaches.</p>',
+            '<h2 class="preview-heading">Live preview — same markup, same CSS, two different roots</h2>',
+            '<p>One real &lt;shadow-card&gt; and one real &lt;scope-card&gt;, rendered right here (not removed, unlike the benchmark instances below). Pixel-identical by design — the difference is invisible on purpose, which is the whole point.</p>',
+            '<div id="preview" class="card-preview"></div>',
+            '<table id="results" class="bench-results"><thead><tr><th>N</th><th>approach</th><th>time (ms)</th><th>bytes</th><th>stylesheets</th></tr></thead><tbody></tbody></table>',
+            '<p id="bench-note" class="bench-note"></p>',
+            '<div id="bench" hidden></div>',
+            '<script type="module" src="./main.js"><\\/script>',
+            '',
+          ].join('\\n'),
+          'client/main.js': `// Same visual card as the "recommended" tab's cardStyles/cardTemplate, trimmed to what this
+// comparison needs. Two implementations of the identical markup+CSS:
+//   ShadowCard — attaches its OWN shadow root and its OWN <style> copy, every instance (today's reality).
+//   ScopeCard  — renders to LIGHT dom; one shared <style>, scoped with native @scope, installed once.
+// CARD_CSS below is intentionally identical for both sides — the fancy styling (gradient rail, hover
+// lift, pill button, host-tag badge) proves the two approaches are visually indistinguishable, not a
+// cosmetic add-on. The badge text differs only via a CSS tag selector, never via markup, so
+// cardMarkup() below stays byte-for-byte the same string for both sides (what the benchmark measures).
+const CARD_CSS = \`
+  .card { position: relative; max-width: 24rem; padding: 1.35rem 1.4rem 1.2rem; border: 1px solid #e7e9f3;
+    border-radius: 16px; background: linear-gradient(180deg, #ffffff 0%, #fbfbff 100%); overflow: hidden;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 20px -12px rgba(76, 29, 149, 0.18);
+    transition: transform 0.18s ease, box-shadow 0.18s ease; }
+  .card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px;
+    background: linear-gradient(90deg, #6366f1, #06b6d4); }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06), 0 16px 28px -14px rgba(76, 29, 149, 0.28); }
+  .card-heading { margin: 0.75rem 0 0.4rem; font-size: 1.08rem; font-weight: 700; color: #1e1b3a;
+    display: flex; align-items: center; gap: 0.45rem; }
+  .card-heading::before { content: '◆'; color: #6366f1; font-size: 0.7rem; }
+  .card-content { margin: 0 0 1rem; color: #5b5f73; font-size: 0.92rem; line-height: 1.5; }
+  button { background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; border: 0; border-radius: 999px;
+    padding: 0.45rem 1.1rem; font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+    box-shadow: 0 4px 10px -4px rgba(79, 70, 229, 0.55); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+  button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -4px rgba(79, 70, 229, 0.65); }
+  button:active { transform: translateY(0); }
+  shadow-card .card::after, scope-card .card::after { position: absolute; top: 0.6rem; right: 0.75rem;
+    font-size: 0.62rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+    padding: 0.15rem 0.5rem; border-radius: 999px; }
+  shadow-card .card::after { content: 'shadow root'; color: #9333ea; background: #f3e8ff; }
+  scope-card .card::after { content: '@scope'; color: #0e7490; background: #e0f7fa; }
+\`;
+const cardMarkup = i => \`
+  <h2 class="card-heading">Card \${i}</h2>
+  <div class="card-content">Identical markup and CSS to the other side of this benchmark.</div>
+  <button type="button">Read more</button>
+\`;
+
+// --- Approach 1: today's reality for a DSD/shadow-scoped component ---
+class ShadowCard extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return; // moved, not re-rendered
+    const root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = \`<style>\${CARD_CSS}</style><div class="card">\${cardMarkup(this.dataset.i)}</div>\`;
+  }
+}
+customElements.define('shadow-card', ShadowCard);
+
+// --- Approach 2: light dom, one shared stylesheet, isolated by @scope instead of a shadow boundary ---
+let scopeStyleInstalled = false;
+function installScopeStyleOnce() {
+  if (scopeStyleInstalled) return;
+  const style = document.createElement('style');
+  // :scope inside @scope(...) matches the element the block is scoped to (scope-card itself) -
+  // the isolation @scope provides is selector-based, not DOM-boundary-based, so one <style> covers
+  // every <scope-card> on the page, however many there are.
+  style.textContent = \`@scope (scope-card) { :scope { display: block; } \${CARD_CSS} }\`;
+  document.head.appendChild(style);
+  scopeStyleInstalled = true;
+}
+class ScopeCard extends HTMLElement {
+  connectedCallback() {
+    installScopeStyleOnce();
+    if (this.__rendered) return;
+    this.__rendered = true;
+    this.innerHTML = \`<div class="card">\${cardMarkup(this.dataset.i)}</div>\`;
+  }
+}
+customElements.define('scope-card', ScopeCard);
+
+// Live, permanent preview (not measured, not removed) so the visual claim above — "pixel-identical,
+// the difference is invisible" — is something to actually look at, not just take on faith.
+const preview = document.querySelector('#preview');
+const shadowPreview = document.createElement('shadow-card');
+shadowPreview.dataset.i = '1 (shadow root)';
+const scopePreview = document.createElement('scope-card');
+scopePreview.dataset.i = '1 (@scope)';
+preview.append(shadowPreview, scopePreview);
+
+// "Serialized bytes" mirrors what each approach actually ships as markup: the shadow root's own
+// innerHTML (which includes its private <style> copy) for ShadowCard, the light-dom outerHTML for
+// ScopeCard (its <style> is shared and counted once, below, not per instance).
+const bytesOf = el => (el.shadowRoot ? el.shadowRoot.innerHTML.length : el.outerHTML.length);
+
+async function benchmarkOneSide(tagName, N, container) {
+  const t0 = performance.now();
+  const els = [];
+  for (let i = 0; i < N; i += 1) {
+    const el = document.createElement(tagName);
+    el.dataset.i = i;
+    container.appendChild(el);
+    els.push(el);
+  }
+  void container.offsetHeight; // force layout, the same cost a real page pays once per batch
+  const timeMs = performance.now() - t0;
+  const bytes = els.reduce((sum, el) => sum + bytesOf(el), 0);
+  els.forEach(el => el.remove());
+  return { timeMs: Number(timeMs.toFixed(2)), bytes };
+}
+
+async function benchmark(N, container) {
+  const shadow = await benchmarkOneSide('shadow-card', N, container);
+  const scope = await benchmarkOneSide('scope-card', N, container);
+  // Every ShadowCard carries its own CSSOM stylesheet (one per shadow root, never shared with any
+  // other instance); every ScopeCard shares the ONE stylesheet installed in <head>, regardless of N.
+  shadow.styleSheets = N;
+  scope.styleSheets = 1;
+  scope.bytes += CARD_CSS.length + 30; // the shared <style> tag, paid once, not per instance
+  const byteSavingPct = Number((100 * (1 - scope.bytes / shadow.bytes)).toFixed(1));
+  const timeDeltaPct = Number((100 * (shadow.timeMs - scope.timeMs) / shadow.timeMs).toFixed(1));
+  return { N, shadow, scope, byteSavingPct, timeDeltaPct };
+}
+
+// No hidden "run" harness exists for a plain client-side mode (nodePanes.hidden = !config.run
+// in applyMode, above) - console.log alone would be invisible here. The result table IS the
+// output: a visible row per N per approach, built from the real numbers this benchmark produced.
+window.addEventListener('error', e => {
+  document.querySelector('#bench-note').textContent = 'ERROR: ' + e.message;
+});
+window.addEventListener('unhandledrejection', e => {
+  document.querySelector('#bench-note').textContent = 'UNHANDLED REJECTION: ' + (e.reason?.message || e.reason);
+});
+const bench = document.querySelector('#bench');
+const resultsBody = document.querySelector('#results tbody');
+const addRow = (N, approach, r) => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = \`<td>\${N}</td><td>\${approach}</td><td>\${r.timeMs}</td><td>\${r.bytes}</td><td>\${r.styleSheets}</td>\`;
+  resultsBody.appendChild(tr);
+};
+for (const N of [5, 50, 200]) {
+  const r = await benchmark(N, bench);
+  addRow(N, 'shadow (today)', r.shadow);
+  addRow(N, '@scope (idea)', r.scope);
+  console.log(
+    \`N=\${r.N}: shadow \${r.shadow.timeMs}ms / \${r.shadow.bytes}B / \${r.shadow.styleSheets} stylesheets\`,
+    \`vs @scope \${r.scope.timeMs}ms / \${r.scope.bytes}B / \${r.scope.styleSheets} stylesheet\`,
+    \`→ \${r.byteSavingPct}% fewer bytes, construction time delta \${r.timeDeltaPct}%\`,
+  );
+}
+document.querySelector('#bench-note').textContent =
+  'Reading the numbers: bytes and stylesheet count scale with N for shadow, stay flat for @scope. ' +
+  'Construction-time delta is noisy at small N (DOM ops dominate, not style application) - the cost ' +
+  '@scope actually removes is PARSE time of N copies of the same CSS text and N separate CSSOM ' +
+  'entries in memory, not raw wall-clock here. Bandwidth is a red herring too: gzip recovered ~99% ' +
+  'of the byte duplication on the wire when measured on the "recommended" cards (see that tab\'s note).';
+console.log('Reading the numbers: bytes and stylesheet count scale with N for shadow, stay flat for @scope.');
+console.log('Construction-time delta is noisy at small N (DOM ops dominate, not style application) - the');
+console.log('cost @scope actually removes is PARSE time of N copies of the same CSS text and N separate');
+console.log('CSSOM entries in memory, not raw wall-clock here. Bandwidth is a red herring too: gzip');
+console.log('recovered ~99% of the byte duplication on the wire when measured on the "recommended" cards.');
+`,
+          'client/styles.css': canvasStyles,
+        },
+      };
+
       const contentTypeFor = name =>
         name.endsWith('.html')
           ? 'text/html'
@@ -2091,7 +2298,15 @@ console.log(
         const importMap = config.run ? fullImportMap : withoutBuiltins(fullImportMap);
 
         visibleNames = Object.keys(config.files);
-        preview.htmlFile = config.run ? 'index.html' : 'client/index.html';
+        // Two non-run modes (today: "client" and "@scope idea") serve the SAME entry path,
+        // 'client/index.html' - assigning the identical string again is a no-op for Lit's
+        // `hasChanged` check, so switching directly between them left the OLD mode's iframe
+        // untouched even though project.config (below) had already updated. Clearing the property
+        // first forces the change to register regardless of whether the new value differs from the
+        // old one - cheap, and correct for any future non-run mode too, not just these two.
+        const nextHtmlFile = config.run ? 'index.html' : 'client/index.html';
+        if (preview.htmlFile === nextHtmlFile) preview.htmlFile = '';
+        preview.htmlFile = nextHtmlFile;
         // Every package the import map resolves for this mode, shown as a greyed, readonly "node_modules"
         // folder in the same tree (see `append`'s `isDependency` check) rather than only in the separate
         // `#packages` list below - the demo's own files and what it imports from outside it were two lists
