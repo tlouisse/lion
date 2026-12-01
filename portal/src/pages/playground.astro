@@ -2388,8 +2388,19 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         }
         currentDepsEntries = depsEntries;
         fileTree = renderTree(fileTree, { ...config.files, ...depsEntries });
+        // playground-elements' own `_importMap` setter runs its own (older) `validateImportMap()` on
+        // whatever we hand `project.config.importMap` - that validator only knows the `imports` key, not
+        // `scopes` (added to the import-map spec later). A `scopes`-bearing map fails validation, and the
+        // setter silently empties it to `{}` (just a console.error, nothing in the UI) - the typescript
+        // worker's own diagnostics then can't resolve ANY bare specifier locally and falls through to a
+        // live CDN lookup for every one of them, surfacing as a red-squiggle "Could not resolve module"
+        // on the package name for every import in every scoped mode. The HTML actually served to the
+        // iframe is unaffected (built from the full `importMap` below, never through this validator) -
+        // only playground-elements' own in-editor diagnostics were silently blind. Strip `scopes` for
+        // project.config specifically; the real resolution the iframe uses keeps them.
+        const diagnosticsImportMap = { imports: importMap.imports };
         project.config = {
-          importMap,
+          importMap: diagnosticsImportMap,
           files: buildServedFiles({ files: config.files, run: config.run, importMap, visibleNames }),
         };
         // An editor opens what you are working on, not every file: the tree has the rest.
