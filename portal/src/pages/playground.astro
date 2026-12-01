@@ -248,6 +248,10 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
       // the component). Dark mode is the portal header's, not this page's: see ThemeInit and TopNav.
       import '@lion/ui/define/lion-progress-indicator.js';
       import '../components/ui-portal-section-accordion.js';
+      // Used only to find the bare-specifier byte ranges `rewriteBareSpecifiers` below replaces - the same
+      // parser `playground-elements`' own typescript worker already runs for its (diagnostics-only) rewrite,
+      // reused here so the two passes can't quietly disagree on what counts as an import.
+      import { init as initEsModuleLexer, parse as parseEsModules } from 'es-module-lexer';
 
       void DemoTree;
 
@@ -271,6 +275,81 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
       editor.project = project;
       preview.project = project;
       preview.htmlFile = 'index.html';
+
+      // --- Hidden import-map routing ------------------------------------------------------------------
+      // The goal: the editor and the demo author never see an import map, and a specifier the SW serves
+      // was never a bare one the browser had to resolve itself - `project`/the SW only ever hand out
+      // concrete, already-resolved URLs. The alternative (a visible `<script type="importmap">`, as
+      // `buildServedFiles` below still also writes for defence-in-depth) only works for specifiers known
+      // *before* the file is served; a brand-new import the author just typed into a brand-new file has
+      // no entry anywhere until this rewrite resolves it, live, on this very request.
+      let currentImportMap = { imports: {} };
+      let esModuleLexerReady = initEsModuleLexer;
+
+      // Import-map `scopes` apply per the *importing* module's own url (not globally): the same bare
+      // specifier can resolve to a different concrete file depending which side of the project imports
+      // it (see `buildFenceImportMap`'s own comment on this for why - e.g. `lit-html/is-server.js`).
+      // The longest matching scope prefix wins, same as the browser's own import-map algorithm.
+      const resolveFromImportMap = (specifier, importerPath) => {
+        const scopeEntries = Object.entries(currentImportMap.scopes || {})
+          .filter(([prefix]) => importerPath.startsWith(prefix.replace(/^\//, '')))
+          .sort((a, b) => b[0].length - a[0].length);
+        for (const [, scopedImports] of scopeEntries) {
+          if (scopedImports[specifier]) return scopedImports[specifier];
+        }
+        return currentImportMap.imports?.[specifier];
+      };
+
+      // A specifier with no entry anywhere (a brand-new package a brand-new file just started importing,
+      // never seen by `buildFenceImportMap`'s vendoring pass) still has to resolve to *something* for the
+      // module graph to load at all - esm.sh resolves an arbitrary npm specifier to a working ESM graph
+      // on its own, no local vendoring step required, so a newly-typed import works the same request it
+      // is typed rather than only after the next full rebuild re-vendors it.
+      const CDN_FALLBACK_BASE = 'https://esm.sh/';
+      const isBareSpecifier = specifier => !/^[./]|^[a-z]+:/i.test(specifier);
+
+      // Rewrites every bare specifier in one file's source to an already-concrete URL - local vendored
+      // path, scoped override, or a live CDN fallback - so nothing reaching the browser is ever a bare
+      // specifier the native import-map algorithm would otherwise have to resolve. Non-bare specifiers
+      // (relative, absolute, or already a URL) are left untouched; es-module-lexer finds only real
+      // import/export statements, so this never touches a string that merely looks like one.
+      const rewriteBareSpecifiers = async (content, importerPath) => {
+        await esModuleLexerReady;
+        let imports;
+        try {
+          [imports] = parseEsModules(content);
+        } catch {
+          // Not parseable as a module (e.g. plain JSON served with a .js extension) - serve as-is.
+          return content;
+        }
+        if (imports.length === 0) return content;
+        let rewritten = '';
+        let cursor = 0;
+        for (const { s, e, n } of imports) {
+          const specifier = n;
+          if (!specifier || !isBareSpecifier(specifier)) continue;
+          const resolved = resolveFromImportMap(specifier, importerPath) || `${CDN_FALLBACK_BASE}${specifier}`;
+          rewritten += content.slice(cursor, s) + resolved;
+          cursor = e;
+        }
+        rewritten += content.slice(cursor);
+        return rewritten;
+      };
+
+      // `_getFile` is what the service worker's RPC channel calls, by property lookup, on every single
+      // fetch for this project (including one typed a second ago) - overriding it here, once, is the one
+      // hook point that reaches live edits too, not just the files a mode starts with. No vendored
+      // playground-elements source file is touched; `_getFile` is read fresh off `project` on each call.
+      const originalGetFile = project._getFile.bind(project);
+      project._getFile = async name => {
+        const result = await originalGetFile(name);
+        if (result && 'content' in result && name.endsWith('.js')) {
+          return { ...result, content: await rewriteBareSpecifiers(result.content, name) };
+        }
+        return result;
+      };
+      // --- end hidden import-map routing ---------------------------------------------------------------
+
       const modeTabs = document.querySelector('#modes');
       const status = document.querySelector('#status');
       const contentCheck = document.querySelector('#content-check');
@@ -2317,6 +2396,7 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
           new URL('./shims', engineUrl).href,
         );
         const importMap = config.run ? fullImportMap : withoutBuiltins(fullImportMap);
+        currentImportMap = importMap;
 
         visibleNames = Object.keys(config.files);
         // Two non-run modes (today: "client" and "@scope idea") serve the SAME entry path,
