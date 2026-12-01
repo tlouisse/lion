@@ -139,6 +139,10 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
           </h2>
           <div slot="content" class="part-body" data-part-body="files">
             <demo-tree id="file-tree"></demo-tree>
+            <button type="button" id="add-file" class="add-file-button">
+              <span class="material-symbols-outlined" aria-hidden="true">note_add</span>
+              <span>New file</span>
+            </button>
           </div>
           <h2 slot="invoker" class="part-head" data-part="code">
             <span class="part-trigger"><span class="material-symbols-outlined" aria-hidden="true">code</span><span class="part-label">code</span></span>
@@ -368,6 +372,26 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
         const open = previewConsoleToggle.getAttribute('aria-expanded') !== 'true';
         previewConsoleToggle.setAttribute('aria-expanded', String(open));
         previewConsole.hidden = !open;
+      });
+      // Adds a file to the CURRENT mode's own file set, not a new mode: `modes[mode]` is the same mutable
+      // object `applyMode` already reads every call, so appending to `.files` and re-running `applyMode`
+      // is the one path a mode switch, a shared-link load and this button all go through - no second
+      // "add a file" implementation to drift from the first. A relative import written in this file still
+      // resolves the normal way (it is never bare); a bare one does, live, through the hook above - the
+      // CDN fallback means even a package no local vendoring pass has ever heard of loads on this request.
+      document.querySelector('#add-file').addEventListener('click', async () => {
+        const config = modes[mode];
+        if (!config || config.files === undefined) return;
+        const name = prompt('New file path (e.g. client/extra.js):', 'client/');
+        if (!name) return;
+        if (config.files[name] !== undefined) {
+          alert(`"${name}" already exists in this project.`);
+          return;
+        }
+        config.files[name] = name.endsWith('.js') ? "// new file\n" : '';
+        config.open = [...new Set([...config.open, name])];
+        config.active = name;
+        await applyMode(mode);
       });
       let fileTree = document.querySelector('#file-tree');
 
@@ -3188,6 +3212,22 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         font: 500 11px/1 var(--pg-ui);
       }
       .part-head:first-child { border-top: 0; }
+      .add-file-button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        margin-top: 6px;
+        padding: 8px 10px;
+        border: 1px dashed var(--pg-border, #ccc);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--pg-faint);
+        font: 500 12px/1 var(--pg-ui);
+        cursor: pointer;
+      }
+      .add-file-button:hover { color: inherit; border-color: currentColor; }
+      .add-file-button .material-symbols-outlined { font-size: 16px; }
       .part-trigger {
         display: flex;
         flex: 1;
