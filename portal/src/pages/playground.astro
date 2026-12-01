@@ -1623,16 +1623,32 @@ customElements.get('action-button-b-impl') || customElements.define('action-butt
 // clickable without nesting a button inside an anchor (invalid HTML, and a screen reader trap) - the
 // action-button stays a plain sibling in the light DOM, raised above the stretched link with z-index so
 // it is independently clickable, not "nested" in the accessibility tree even though it looks nested.
+// The "setup" slot is the one thing that differs card to card and matters for THIS demo (which mixin, which
+// implementation it resolved action-button to, hydrated vs never-hydrated) - a coloured pill rather than a
+// caption, so the four cards read at a glance instead of requiring the prose above them. Its accent colour
+// comes from a custom property set on the slotted element itself (server/render.js, light DOM, per card) -
+// custom properties pierce the shadow boundary, so one shared stylesheet still lets every card pick its own.
 const cardStyles = css\`
-  .card { position: relative; max-width: 24rem; padding: 1rem; border: 1px solid #d1d5db; border-radius: 8px; }
-  .card-heading { margin: 0 0 0.5rem; font-size: 1.1rem; }
+  .card {
+    position: relative; max-width: 24rem; padding: 1.25rem; border: 1px solid #e2e8f0; border-radius: 12px;
+    background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 1px rgba(15, 23, 42, 0.04);
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .card:hover { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1); transform: translateY(-1px); }
+  .card-heading { margin: 0.6rem 0 0.4rem; font-size: 1.05rem; font-weight: 600; }
   .card-heading ::slotted(a) { color: inherit; text-decoration: none; }
   .card-heading ::slotted(a)::after { content: ''; position: absolute; inset: 0; z-index: 1; }
-  .card-content { margin: 0 0 0.75rem; color: #4b5563; }
+  .card-content { margin: 0 0 0.85rem; color: #4b5563; font-size: 0.92rem; line-height: 1.4; }
   .card-action { position: relative; z-index: 2; }
+  ::slotted([slot='setup']) {
+    display: inline-block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em;
+    padding: 0.2rem 0.55rem; border-radius: 999px; color: var(--setup-accent, #475569);
+    background: color-mix(in srgb, var(--setup-accent, #475569) 12%, transparent);
+  }
 \`;
 const cardTemplate = () => html\`
   <article class="card">
+    <slot name="setup"></slot>
     <h2 class="card-heading"><slot name="heading"></slot></h2>
     <div class="card-content"><slot name="content"></slot></div>
     <action-button class="card-action">Read more</action-button>
@@ -1702,18 +1718,21 @@ import '../client/app-ssg.js';
 // so this is five literal templates, not one template with the tag name filled in.)
 const currentMarkup = await collectResult(render(html\`
   <demo-current-card>
+    <span slot="setup" style="--setup-accent:#64748b">@open-wc/scoped-elements (unmodified) · action-button → impl A</span>
     <a slot="heading" href="#">current card (@open-wc/scoped-elements)</a>
     <p slot="content">Rendered on the server, hydrated in the browser.</p>
   </demo-current-card>
 \`));
 const cardAMarkup = await collectResult(render(html\`
   <demo-card-a>
+    <span slot="setup" style="--setup-accent:#2b6cb0">NextScopedElementsMixin · hydrated · action-button → impl A</span>
     <a slot="heading" href="#">card a - hydrated (action-button = ActionButtonA)</a>
     <p slot="content">Rendered on the server, hydrated in the browser.</p>
   </demo-card-a>
 \`));
 const cardBMarkup = await collectResult(render(html\`
   <demo-card-b>
+    <span slot="setup" style="--setup-accent:#9c4221">NextScopedElementsMixin · hydrated · action-button → impl B</span>
     <a slot="heading" href="#">card b - hydrated (action-button = ActionButtonB)</a>
     <p slot="content">Rendered on the server, hydrated in the browser.</p>
   </demo-card-b>
@@ -1724,12 +1743,14 @@ const cardBMarkup = await collectResult(render(html\`
 // the final, permanent output.
 const cardASsgMarkup = await collectResult(render(html\`
   <demo-card-a-ssg>
+    <span slot="setup" style="--setup-accent:#2b6cb0">NextScopedElementsMixin · zero client JS (SSG) · action-button → impl A</span>
     <a slot="heading" href="#">card a - SSG, no hydration (action-button = ActionButtonA)</a>
     <p slot="content">Rendered on the server. Never hydrated - this is the final HTML.</p>
   </demo-card-a-ssg>
 \`));
 const cardBSsgMarkup = await collectResult(render(html\`
   <demo-card-b-ssg>
+    <span slot="setup" style="--setup-accent:#9c4221">NextScopedElementsMixin · zero client JS (SSG) · action-button → impl B</span>
     <a slot="heading" href="#">card b - SSG, no hydration (action-button = ActionButtonB)</a>
     <p slot="content">Rendered on the server. Never hydrated - this is the final HTML.</p>
   </demo-card-b-ssg>
