@@ -13,8 +13,10 @@ eleventyNavigation:
 # Research topics
 
 Questions that are not about the platform. Each is its own piece of work; none is a gap.
+A topic may outgrow this list: it then gets its own page — a folder with an `index.md` — and can
+grow subpages under it. [SSR](/research/ssr/) is the first one.
 
-## 1. A completely SSR-capable library, with tests
+## 1. [Server-side rendering](/research/ssr/), and a completely SSR-capable library with tests
 
 Server rendering is not a rendering mode bolted on at the end: the library has to render, hydrate
 and stay accessible without script, and the test suite has to prove it rather than a demo. Includes

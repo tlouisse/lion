@@ -15,10 +15,10 @@ This section records what the platform gives us, what it does not, and which dir
 sections below describe the state we are aiming for, and name the gap between that and today
 wherever the two differ.
 
-It is written by Lion's architects for everyone who wants to know where Lion is going and to
-think along — consumers, contributors and browser vendors. Platform gaps are stated as facts
-about engines and specifications, with the source that establishes them, so a vendor can pick
-one up without having to trust our reading of it.
+It sets out the reasoning behind the direction of `@lion/ui`, for everyone who wants to know
+where Lion is going and to think along — consumers, contributors and browser vendors. Platform
+gaps are stated as facts about engines and specifications, with the source that establishes them,
+so a vendor can pick one up without having to trust our reading of it.
 
 ## Sections
 
@@ -33,7 +33,8 @@ one up without having to trust our reading of it.
 
 Separate from the gaps, [research topics](/research/research-topics/) collect the questions that are
 not about the platform: a fully SSR-capable library, a portal that eats its own dog food,
-extension strategies, and extended design systems built on `@lion/ui`.
+extension strategies, and extended design systems built on `@lion/ui`. A topic can become its own
+page with subpages; [SSR](/research/ssr/) already has.
 
 ## How to read a gap
 
