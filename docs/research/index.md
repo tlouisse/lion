@@ -33,8 +33,7 @@ so a vendor can pick one up without having to trust our reading of it.
 
 Separate from the gaps, [research topics](/research/research-topics/) collect the questions that are
 not about the platform: a fully SSR-capable library, a portal that eats its own dog food,
-extension strategies, and extended design systems built on `@lion/ui`. A topic can become its own
-page with subpages; [SSR](/research/ssr/) already has.
+extension strategies, and extended design systems built on `@lion/ui`. Each platform gap has its own page; research topics can grow the same way.
 
 ## How to read a gap
 

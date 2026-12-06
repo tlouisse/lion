@@ -1,12 +1,13 @@
 ---
 parts:
   - SSR
+  - Platform gaps
   - Research
 title: 'SSR'
 eleventyNavigation:
-  key: Research >> SSR
+  key: Research >> Platform gaps >> SSR
   title: SSR
-  order: 8
+  order: 1
   parent: Research
 ---
 
@@ -69,11 +70,6 @@ strategy cannot rest on it.
 - **SSG first**, and light dom as the default rendering target rather than an accessibility fallback.
 - **Shadow dom where encapsulation earns its cost**, not as the default for every component.
 - **Serialisable relations only** where a promise is made; JavaScript-only relations are an
-  enhancement. See [cross-root ARIA](/research/platform-gaps/#1-cross-root-aria).
+  enhancement. See [cross-root ARIA](/research/platform-gaps/cross-root-aria/).
 - **No promise in a template.** Translations are resolved before the server render and passed as
   strings; a promise means a second render and a hydration mismatch.
-
-## Subpages
-
-This topic may grow its own pages; a folder with an `index.md` becomes this page, and every
-sibling markdown file becomes a page under it.

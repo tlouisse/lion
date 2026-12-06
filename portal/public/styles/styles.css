@@ -1830,6 +1830,33 @@ html {
     background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
+/* A section row is a disclosure now, at every level: no default marker, and one chevron that turns
+   when it opens, right-aligned so the label keeps the same left edge as a plain link. */
+.mobile-menu__summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.mobile-menu__summary::-webkit-details-marker {
+    display: none;
+}
+
+.mobile-menu__summary::after {
+    content: '';
+    width: 0.45em;
+    height: 0.45em;
+    margin-left: auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    opacity: 0.5;
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mobile-menu__group[open] > .mobile-menu__summary::after {
+    transform: rotate(45deg);
+}
+
 .mobile-menu__sublink {
     display: block;
     padding: 8px 14px 8px 28px;

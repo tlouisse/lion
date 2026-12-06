@@ -17,7 +17,7 @@ Per system: what it is responsible for, which platform gaps it meets, and what t
 ## Form system
 
 Element internals carry validity, value and role, and none of it survives server rendering
-([WICG/webcomponents#972](https://github.com/WICG/webcomponents/issues/972)). A server-rendered
+([WICG/webcomponents#972](https://github.com/WICG/webcomponents/issues/972), [gap](/research/platform-gaps/element-internals/)). A server-rendered
 form component therefore loses its default role unless the role is on the host.
 
 Research incorporates the WIP `lion-html-platform` work (snapshots in `wip-snapshots/` and the
@@ -28,7 +28,7 @@ not a published branch.
 
 The mechanism is `popover` plus `popovertarget`, moving to `commandfor` now that Invoker Commands
 are Baseline. The focus trap goes away with `dialog`. See
-[platform gaps, 4 and 7](/research/platform-gaps/).
+[disclosure and the top layer](/research/platform-gaps/disclosure-and-top-layer/) and [invoker commands](/research/platform-gaps/invoker-commands/).
 
 ## Interactive list system
 

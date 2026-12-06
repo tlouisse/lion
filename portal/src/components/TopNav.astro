@@ -273,22 +273,20 @@ const menuTree = (items, level = 0) =>
           : `<span class="mobile-menu__link" data-level="${level}"${indent}>${label}</span>`;
 
       /*
-       * A section at the top level is a link, always open. Below it a parent becomes a closed accordion, so the
-       * tree stays scannable however long it is, and only the levels the reader is working in are unfolded. The
-       * indent stays subtle: the disclosure already says "there is more here", so the indent only has to separate
-       * a child from its parent, not shout.
+       * Every level collapses, the top one included: a section with pages beneath it is a `details`,
+       * and its own landing page becomes the first row *inside* it, so opening the section and
+       * navigating to it are two separate gestures. A phone gets the same scannable tree a deep
+       * drawer always had — nothing is permanently unfolded. The indent stays subtle: the disclosure
+       * already says "there is more here", so the indent only has to separate a child from its parent.
        */
-      if (hasChildren && level >= 1) {
-        /*
-         * A parent is the disclosure and nothing else: clicking it unfolds its children rather than navigating,
-         * so there is no anchor here even when the section has a landing page of its own. The indent is the
-         * only thing separating it from what it holds.
-         */
-        return `<li><details class="mobile-menu__group"><summary class="mobile-menu__link mobile-menu__summary" data-level="${level}"${indent}><span>${label}</span></summary>${menuTree(item.children, level + 1)}</details></li>`;
+      if (hasChildren) {
+        const landing = item.url
+          ? `<li><a class="mobile-menu__sublink" href="${esc(item.url)}" data-level="${level + 1}" style="--menu-indent:${(level + 1) * INDENT_STEP}px">Overview</a></li>`
+          : '';
+        return `<li><details class="mobile-menu__group"><summary class="mobile-menu__link mobile-menu__summary" data-level="${level}"${indent}><span>${label}</span></summary><ul class="mobile-menu__sublist" data-menu-level="${level + 1}">${landing}${menuTree(item.children, level + 1)}</ul></details></li>`;
       }
 
-      const children = hasChildren ? menuTree(item.children, level + 1) : '';
-      return `<li>${row}${children}</li>`;
+      return `<li>${row}</li>`;
     })
     .join('');
 

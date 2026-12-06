@@ -53,5 +53,5 @@ mismatch. Both have to be resolved before this is a v1 surface.
 
 The forward-compatible half of the same idea is letting a consumer use the platform's own attributes
 on the host — `popovertarget` on a custom button, applied to the element inside. That is a platform
-proposal with an open issue, tracked in [platform gaps](/research/platform-gaps/), not a part of
+proposal with an open issue, tracked as a [platform gap](/research/platform-gaps/attribute-forwarding/), not a part of
 this design.
