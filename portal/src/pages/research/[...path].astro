@@ -1,0 +1,57 @@
+---
+import { getCollection, getEntry, render } from "astro:content";
+import DetailLayout from "../../layouts/DetailLayout.astro";
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+export async function getStaticPaths() {
+  const entries = await getCollection("lionResearch");
+  return entries
+    .filter(entry => entry.id !== 'index')
+    .map(entry => ({ params: { path: entry.id } }));
+}
+
+const { path } = Astro.params;
+const entry = await getEntry("lionResearch", path);
+
+if (!entry) {
+  throw new Error(`Could not find research page by URL ${path}`);
+}
+
+const { Content, headings } = await render(entry);
+const pageName = path?.split('/')[0] || path;
+const displayName = entry.data?.title || pageName;
+
+const all = await getCollection("lionResearch");
+const byCategory = new Map();
+all
+  .filter(e => e.id !== 'index')
+  .forEach(e => {
+    const name = e.id.split('/').pop() || e.id;
+    const label = e.data?.title || name.charAt(0).toUpperCase() + name.slice(1);
+    if (!byCategory.has('Research')) byCategory.set('Research', []);
+    byCategory.get('Research').push({ href: `/research/${e.id}/`, label });
+  });
+
+const sortedCategories = new Map(
+  Array.from(byCategory.entries()).map(([category, items]) => [
+    category,
+    items.sort((a, b) => a.label.localeCompare(b.label)),
+  ])
+);
+---
+
+<DetailLayout
+  title={`${displayName} - Lion UI`}
+  activeNavItem="research"
+  sectionName="Research"
+  itemName={pageName}
+  description={entry.data?.description || `${displayName} research.`}
+  backLink={`${base}/research/`}
+  backLinkLabel="← Back to Research"
+  itemsByCategory={sortedCategories}
+  headings={headings.map(h => ({ name: h.text, url: h.slug }))}
+>
+  <div class="docs-content__content fundamentals-content">
+    <Content />
+  </div>
+</DetailLayout>

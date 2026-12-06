@@ -193,6 +193,11 @@ const blogEntries = await getNavigation(
   false,
   entry => entry.data?.published
 );
+const research = await getNavigation(
+  "lionResearch",
+  `${base}/research`,
+  false
+);
 
 /**
  * @typedef {{name: string; url: string; active?:boolean; hasActiveChild?: boolean; iconId?: string; children?: NavItemData[]}} NavItem
@@ -224,6 +229,11 @@ const navData = [
     name: "blog",
     url: `${base}/blog`,
     children: blogEntries,
+  },
+  {
+    name: "research",
+    url: `${base}/research`,
+    children: research,
   },
 ];
 

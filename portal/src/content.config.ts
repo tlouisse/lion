@@ -21,4 +21,8 @@ const lionIndex = defineCollection({
   loader: glob({ pattern: 'index.md', base: '../docs' }),
 });
 
-export const collections = { lionComponents, lionFundamentals, lionGuides, lionBlog, lionIndex };
+const lionResearch = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: '../docs/research' }),
+});
+
+export const collections = { lionComponents, lionFundamentals, lionGuides, lionBlog, lionIndex, lionResearch };
