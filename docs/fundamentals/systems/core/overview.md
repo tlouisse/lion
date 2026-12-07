@@ -34,7 +34,23 @@ import { LitElement, html, render } from 'lit-element';
 - Mixin to manage auto-generated needed slot elements in light dom (SlotMixin)
 - Controller to create scoped styles in LightDOM-using components (ScopedStylesController)
 
-> These features are not well documented - care to help out?
+Each building block is imported from a specific module. There is no single entrypoint for them:
+
+| Building block | Import it from |
+| --- | --- |
+| `dedupeMixin` | `@open-wc/dedupe-mixin` |
+| `DisabledMixin` | `@lion/ui/core.js` |
+| `DisabledWithTabIndexMixin` | `@lion/ui/core.js` |
+| `SlotMixin` | `@lion/ui/core.js` |
+| `ScopedStylesMixin` | `@lion/ui/core.js` |
+
+```js
+import { dedupeMixin } from '@open-wc/dedupe-mixin';
+import { DisabledMixin, SlotMixin } from '@lion/ui/core.js';
+```
+
+Never guess a specifier from the mixin name: `@lion/ui/core.js` exports the lion mixins, and `dedupeMixin` is the one
+that comes from the separate `@open-wc/dedupe-mixin` package.
 
 ### Scoped styles
 
@@ -52,7 +68,8 @@ npm i --save @lion/ui
 ```
 
 ```js
-import { dedupeMixin, LitElement } from 'lit';
+import { dedupeMixin } from '@open-wc/dedupe-mixin';
+import { LitElement } from 'lit';
 ```
 
 ### Example
