@@ -102,8 +102,17 @@ const serveDepsFromNodeModules = {
           if (!existsSync(candidate)) continue;
           try {
             if (JSON.parse(readFileSync(candidate, 'utf8')).name === packageName) {
-              packageDir = dirname(candidate);
-              break;
+              const dir = dirname(candidate);
+              // A package name can be installed twice - a workspace copy and the root copy - and the
+              // import map may name a file that only one of them carries: `rollup` is 4.x in the portal
+              // and 2.x at the root, and the node-demo map points at the 2.x browser build. Prefer the
+              // installation that actually has the file the map asked for, and keep the first match as
+              // the fallback for the subpath-export path below.
+              if (existsSync(normalize(join(dir, rest)))) {
+                packageDir = dir;
+                break;
+              }
+              if (!packageDir) packageDir = dir;
             }
           } catch {
             // Not valid JSON / no name field: keep looking.
