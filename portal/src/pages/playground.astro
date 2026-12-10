@@ -352,7 +352,12 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
           const specifier = n;
           if (!specifier || !isBareSpecifier(specifier)) continue;
           const resolved = resolveFromImportMap(specifier, importerPath) || `${CDN_FALLBACK_BASE}${specifier}`;
-          rewritten += content.slice(cursor, s) + resolved;
+          // A static `import … from 'x'` reports the range of the specifier *without* its quotes, while a
+          // dynamic `import('x')` reports the range *including* them. Splicing the resolved url into the
+          // second kind without re-adding the quotes produced `import(https://…)`, which is a syntax error
+          // — so the quote is read off the source and carried across.
+          const quote = content[s] === '"' || content[s] === "'" ? content[s] : '';
+          rewritten += content.slice(cursor, s) + quote + resolved + quote;
           cursor = e;
         }
         rewritten += content.slice(cursor);
@@ -1286,6 +1291,64 @@ button.addEventListener('click', () => {
             'client/styles.css': canvasStyles,
           },
         },
+        rollup: {
+          label: 'rollup',
+          hint: 'browser',
+          note: 'Rollup itself, running in this tab: two virtual modules are bundled with a tiny in-memory plugin and the generated code is printed below. Nothing is fetched for the sources — the bundler only sees strings — and the unused export in greet.js is gone from the output, which is the tree-shaking check. @rollup/browser comes from the CDN through the same bare-specifier route the other demos use.',
+          open: ['client/main.js', 'client/index.html'],
+          active: 'client/main.js',
+          files: {
+            'client/index.html': [
+              '<link rel="stylesheet" href="./styles.css">',
+              '<h1>Rollup, bundling in this tab</h1>',
+              '<p>Two in-memory modules, bundled by Rollup in the browser.</p>',
+              '<pre id="out">bundling…</pre>',
+              '<script type="module" src="./main.js"><\/script>',
+              '',
+            ].join('\n'),
+            'client/main.js': [
+              "import { rollup } from '@rollup/browser';",
+              '',
+              "const out = document.querySelector('#out');",
+              '',
+              '// The bundler never touches the network: the modules are strings, and the plugin',
+              '// resolves an id only if it is one of them.',
+              'const sources = {',
+              '  \'entry.js\': "import { greet } from \'./greet.js\';\\n\\nconsole.log(greet(\'Lion\'));\\n",',
+              '  \'greet.js\': "export const greet = (name) => \'Hello, \' + name + \'!\';\\n\\nexport const unused = () => \'tree-shaken away\';\\n",',
+              '};',
+              '',
+              'const virtual = {',
+              "  name: 'virtual',",
+              '  resolveId(id) {',
+              '    // A relative specifier keeps its ./ here; the sources are keyed without it.',
+              '    const name = id.startsWith(\'./\') ? id.slice(2) : id;',
+              '    return name in sources ? name : null;',
+              '  },',
+              '  load(id) {',
+              '    return sources[id] ?? null;',
+              '  },',
+              '};',
+              '',
+              'try {',
+              "  const bundle = await rollup({ input: 'entry.js', plugins: [virtual] });",
+              "  const { output } = await bundle.generate({ format: 'es' });",
+              '  const code = output[0].code;',
+              '',
+              "  console.log('Rollup bundled ' + Object.keys(sources).length + ' virtual modules:');",
+              '  console.log(code);',
+              '  // `unused` must not survive: if it does, tree-shaking is not happening.',
+              "  console.log('tree-shaken:', !code.includes('tree-shaken away'));",
+              '  out.textContent = code;',
+              '} catch (error) {',
+              '  // A bundling failure is information, not a blank panel.',
+              "  out.textContent = 'Rollup failed: ' + (error && error.stack ? error.stack : error);",
+              '}',
+              '',
+            ].join('\n'),
+            'client/styles.css': canvasStyles,
+          },
+        },
         server: {
           label: 'server',
           hint: 'node',
@@ -2027,7 +2090,7 @@ console.log(
             '<table id="results" class="bench-results"><thead><tr><th>N</th><th>approach</th><th>time (ms)</th><th>bytes</th><th>stylesheets</th></tr></thead><tbody></tbody></table>',
             '<p id="bench-note" class="bench-note"></p>',
             '<div id="bench" hidden></div>',
-            '<script type="module" src="./main.js"><\\/script>',
+            '<script type="module" src="./main.js"><\/script>',
             '',
           ].join('\\n'),
           'client/main.js': `// Same visual card as the "recommended" tab's cardStyles/cardTemplate, trimmed to what this
