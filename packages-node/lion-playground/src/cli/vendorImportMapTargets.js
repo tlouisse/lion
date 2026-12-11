@@ -42,28 +42,24 @@ function getArg(name) {
  */
 function toPackageFolders(repoRelativePath) {
   const parts = repoRelativePath.split('/');
+  // The `packages/<x>` rule below is checked second on purpose: a path that goes *through* a workspace's own
+  // node_modules (`packages/ui/node_modules/@bundled-es-modules/message-format/MessageFormat.js`) is a
+  // dependency, not a file of that workspace. Matching `packages` first mapped it to `deps/@lion/ui` - a folder
+  // whose copy then skipped every `node_modules` segment, so nothing was vendored and the served url 404'd
+  // ("Rollup failed: fetch .../deps/@bundled-es-modules/message-format/MessageFormat.js -> 404").
+  if (parts.includes('node_modules')) {
+    const lastNodeModules = parts.lastIndexOf('node_modules');
+    if (parts[lastNodeModules + 1]) {
+      const scoped = parts[lastNodeModules + 1].startsWith('@');
+      const name = scoped
+        ? `${parts[lastNodeModules + 1]}/${parts[lastNodeModules + 2]}`
+        : parts[lastNodeModules + 1];
+      const sourceDir = parts.slice(0, lastNodeModules + (scoped ? 3 : 2)).join('/');
+      return { sourceDir, urlDir: `deps/${name}` };
+    }
+  }
   if (parts[0] === 'packages') {
     return { sourceDir: path.join('packages', parts[1]), urlDir: `deps/@lion/${parts[1]}` };
-  }
-  // A dependency can be nested — `node_modules/parse5/node_modules/entities` — when two versions of a name exist,
-  // and the url is by package *name* either way. Reading only the first `node_modules` segment named the wrong
-  // package (parse5, not entities) and then skipped the nested folder through this file's own filter, so the mapped
-  // url 404'd and the browser reported `Failed to fetch dynamically imported module`. The *last* segment is the one
-  // that names the package, and the folder to copy from is the one beside it.
-  //
-  // sourceDir is built from these REPO-relative parts, not the url-mapped ones: an earlier version ran this same
-  // slice on toUrlPath(repoRelativePath)'s already-"deps/@lion/..."-prefixed parts, so a dependency nested under
-  // `packages/<x>/node_modules/...` got a sourceDir of `deps/@lion/<x>/node_modules/...` — a path that only ever
-  // exists AFTER vendoring, not before — and the existence check correctly, confusingly, failed on the very
-  // folder this function was about to create.
-  const lastNodeModules = parts.lastIndexOf('node_modules');
-  if (lastNodeModules !== -1 && parts[lastNodeModules + 1]) {
-    const scoped = parts[lastNodeModules + 1].startsWith('@');
-    const name = scoped
-      ? `${parts[lastNodeModules + 1]}/${parts[lastNodeModules + 2]}`
-      : parts[lastNodeModules + 1];
-    const sourceDir = parts.slice(0, lastNodeModules + (scoped ? 3 : 2)).join('/');
-    return { sourceDir, urlDir: `deps/${name}` };
   }
   return undefined;
 }
