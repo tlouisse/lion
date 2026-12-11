@@ -219,6 +219,7 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
                  the node runner. A prompt under the log, not a full terminal emulator - no cursor addressing, no
                  scrollback rewriting, nothing that pretends to be a tty. -->
             <div id="shell" class="shell" hidden>
+              <pre id="shell-output" class="shell-log shell-program" aria-label="Program output" hidden></pre>
               <pre id="shell-log" class="shell-log" aria-live="polite" aria-label="Shell history"></pre>
               <form id="shell-form" class="shell-line">
                 <label class="shell-prompt" for="shell-input">$</label>
@@ -2552,11 +2553,22 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
       const shellLogEl = document.querySelector('#shell-log');
       const shellForm = document.querySelector('#shell-form');
       const shellInput = document.querySelector('#shell-input');
+      const shellProgram = document.querySelector('#shell-output');
+      // One source, two places it is visible: the run's own output node stays the truth (the report writes
+      // there), and the shell shows a mirror of it above the prompt so a terminal reads the way a terminal
+      // does - what the program said, then the line you type next.
+      const mirrorRunOutput = () => {
+        const text = output.textContent;
+        shellProgram.textContent = text;
+        shellProgram.hidden = !text;
+      };
+      new MutationObserver(mirrorRunOutput).observe(output, { childList: true, characterData: true, subtree: true });
 
       const syncOutputViews = () => {
         const config = modes[mode];
         nodePanes.hidden = outputView !== 'log' || !config?.run;
         shellPanel.hidden = outputView !== 'shell';
+        if (outputView === 'shell') mirrorRunOutput();
         for (const tab of outputViews.querySelectorAll('[role="tab"]')) {
           tab.setAttribute('aria-selected', String(tab.dataset.outputView === outputView));
         }
@@ -3979,6 +3991,17 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         color: var(--pg-fg);
       }
       .playground-app .shell { display: flex; flex-direction: column; margin-top: 12px; }
+      /* What the run printed, above the prompt: a terminal shows the program's output and your next line in
+         the same place, and switching views to read one then the other is the thing this removes. Mirrored
+         from the output view, never written here - one source, two places it is visible. */
+      .playground-app .shell-program {
+        min-height: 0;
+        margin-bottom: 10px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--pg-line);
+        max-height: 12rem;
+      }
+      .playground-app .shell-program:empty::before { content: none; }
       .playground-app .shell-log {
         margin: 0;
         padding: 16px 20px;
