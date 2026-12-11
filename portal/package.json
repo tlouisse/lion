@@ -6,13 +6,13 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "astro build --force && node ./src/utils/rewrite-links.mjs && npm --prefix .. run prepare-lion-playground:vendor && npm --prefix .. run prepare-node-demo:vendor",
-    "dev": "astro dev --force",
-    "playground": "npm --prefix .. run prepare-lion-playground:astro",
-    "postinstall": "patch-package --patch-dir ../patches",
     "prebuild": "npm run playground && npm --prefix .. run prepare-node-demo",
+    "build": "astro build --force && node ./src/utils/rewrite-links.mjs && npm --prefix .. run prepare-lion-playground:vendor && npm --prefix .. run prepare-node-demo:vendor && npm --prefix .. run prepare-open-wc-rollup:vendor",
     "predev": "npm run playground && npm --prefix .. run prepare-node-demo",
+    "dev": "astro dev --force",
+    "postinstall": "patch-package --patch-dir ../patches",
     "links": "node ./src/utils/rewrite-links.mjs",
+    "playground": "npm --prefix .. run prepare-lion-playground:astro",
     "preview": "node ./scripts/deploy-portal-preview.mjs",
     "sync": "astro sync"
   },

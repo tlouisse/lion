@@ -164,6 +164,41 @@ const serveDepsFromNodeModules = {
   },
 };
 
+// The open-wc rollup example (`packages-node/open-wc-rollup-example`) builds with real rollup and the real
+// `@open-wc/building-rollup` preset in Node, and its output is what the playground's `rollup (lion app)` tab
+// shows. Dev serves `dist/` straight off disk; a static build carries a copy made by
+// `prepare-open-wc-rollup:vendor` (`_site/open-wc-rollup/`). A checkout that never installed the example has
+// no `dist/` and is not an error - the tab prints the two commands that produce it.
+const openWcRollupDist = fileURLToPath(new URL('../packages-node/open-wc-rollup-example/dist', import.meta.url));
+const openWcRollupTypes = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.js', 'text/javascript; charset=utf-8'],
+  ['.mjs', 'text/javascript; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'],
+  ['.map', 'application/json; charset=utf-8'],
+  ['.svg', 'image/svg+xml'],
+  ['.png', 'image/png'],
+]);
+
+/** @type {import('vite').Plugin} */
+const serveOpenWcRollup = {
+  name: 'serve-open-wc-rollup',
+  configureServer(server) {
+    server.middlewares.use('/open-wc-rollup', (req, res, next) => {
+      const relative = decodeURIComponent(req.url.split('?')[0] || '').replace(/^\//, '') || 'index.html';
+      const file = join(openWcRollupDist, relative);
+      if (!file.startsWith(openWcRollupDist) || !existsSync(file) || statSync(file).isDirectory()) {
+        next();
+        return;
+      }
+      const extension = file.slice(file.lastIndexOf('.'));
+      res.setHeader('Content-Type', openWcRollupTypes.get(extension) || 'application/octet-stream');
+      createReadStream(file).pipe(res);
+    });
+  },
+};
+
 // The portal is published under a prefix: '/' for the production site (astro owns the site root,
 // the legacy rocket site moved to '/prev'), and another prefix for a branch preview (see
 // scripts/deploy-portal-preview.mjs). Everything inside the portal resolves its urls against
@@ -198,7 +233,7 @@ export default defineConfig({
   outDir: '../_site',
   integrations: [lit(), pagefind()],
   vite: {
-    plugins: [serveNodeDemoAssets, copyNodeDemoAssetsOnBuild, serveDepsFromNodeModules],
+    plugins: [serveNodeDemoAssets, copyNodeDemoAssetsOnBuild, serveDepsFromNodeModules, serveOpenWcRollup],
     optimizeDeps: {
       // `playground-elements` creates its typescript worker with
       // `new Worker(new URL('./playground-typescript-worker.js', import.meta.url))`. Pre-bundling

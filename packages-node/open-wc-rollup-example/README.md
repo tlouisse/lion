@@ -1,21 +1,22 @@
 # A Lion app bundled with rollup and the real open-wc plugins
 
-A client/server example in the literal sense: `npm run build` is the server-side step (Node, real rollup,
-the real `@open-wc/building-rollup` package), `node server.mjs` serves what it produced, and the browser
-loads one bundle. Nothing here imitates rollup in the browser.
+A client/server example in the literal sense. `client/` is the input - an `index.html` and the module it
+names - and it is a plain folder with no build config in it. Everything rollup does happens in `server/`:
+`server/build.mjs` runs rollup with the real `@open-wc/building-rollup` package, and `server/serve.mjs`
+serves the output. The browser loads one bundle and nothing else. Nothing here imitates rollup.
 
 ## Run it
 
 ```bash
 npm install          # isolated: this folder is excluded from the monorepo workspaces
-npm run build        # index.html + src/app.js -> dist/
-npm start            # serves dist/ on http://localhost:4321
+npm run build        # server/build.mjs: client/index.html + client/app.js -> dist/
+npm start            # server/serve.mjs: serves dist/ on http://localhost:4321
 ```
 
 ## What the build actually is
 
-`rollup.config.mjs` uses `createSpaConfig` from `@open-wc/building-rollup@3.0.2` - the preset that reads
-the `<script type="module">` out of `index.html` and carries the real plugin stack:
+`server/build.mjs` uses `createSpaConfig` from `@open-wc/building-rollup@3.0.2` - the preset that reads
+the `<script type="module">` out of `client/index.html` and carries the real plugin stack:
 
 | plugin                                | what it does here                                                                     |
 | ------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -45,6 +46,15 @@ wants 3.x. The lockfile pins `rollup@3.30.0`, so the install is still reproducib
 
 ## The app
 
-`src/app.js` imports two `@lion/ui` define modules and renders a `lion-input` plus a `lion-button` with
+`client/app.js` imports two `@lion/ui` define modules and renders a `lion-input` plus a `lion-button` with
 `lit`. Lion components are unstyled by design - a design system's skin lives outside the component - so the
 page shows the browser's own input chrome; the wiring, the model value and the click handler are Lion's.
+
+## Structure
+
+```
+client/            # the input: index.html + app.js, nothing to configure
+server/build.mjs   # rollup + open-wc preset run here (Node), writes dist/ and dist/build-report.json
+server/serve.mjs   # serves dist/
+dist/              # the build output the browser loads
+```
