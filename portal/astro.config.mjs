@@ -5,6 +5,8 @@ import pagefind from 'astro-pagefind';
 import { createReadStream, cpSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, normalize } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { remarkProcessDemos } from './src/utils/remark-plugins/remark-process-demos.mjs';
 import { remarkModifiedTime } from './src/utils/remark-plugins/remark-modified-time.mjs';
@@ -66,6 +68,7 @@ const copyNodeDemoAssetsOnBuild = {
 // export, like `@lit-labs/ssr/lib/render-result.js`, cannot otherwise be resolved at all), so dev needs
 // no vendoring step and never 404s on a package this way.
 const require = createRequire(import.meta.url);
+const execFileAsync = promisify(execFile);
 
 /** @type {import('vite').Plugin} */
 const serveDepsFromNodeModules = {
@@ -169,7 +172,8 @@ const serveDepsFromNodeModules = {
 // shows. Dev serves `dist/` straight off disk; a static build carries a copy made by
 // `prepare-open-wc-rollup:vendor` (`_site/open-wc-rollup/`). A checkout that never installed the example has
 // no `dist/` and is not an error - the tab prints the two commands that produce it.
-const openWcRollupDist = fileURLToPath(new URL('../packages-node/open-wc-rollup-example/client/dist', import.meta.url));
+const openWcRollupExampleDir = fileURLToPath(new URL('../packages-node/open-wc-rollup-example', import.meta.url));
+const openWcRollupDist = join(openWcRollupExampleDir, 'client', 'dist');
 const openWcRollupTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -185,7 +189,25 @@ const openWcRollupTypes = new Map([
 const serveOpenWcRollup = {
   name: 'serve-open-wc-rollup',
   configureServer(server) {
-    server.middlewares.use('/open-wc-rollup', (req, res, next) => {
+    server.middlewares.use('/open-wc-rollup', async (req, res, next) => {
+      // The tab's Run button: dev is the only place a real build can happen on request (a static deploy has
+      // no Node), so this endpoint lives here and nowhere else. It runs the same `server/build.js` the CLI
+      // runs - not a second build path - and answers with the report the build wrote.
+      if (req.method === 'POST' && (req.url.split('?')[0] || '') === '/build') {
+        try {
+          const { stdout } = await execFileAsync(process.execPath, ['server/build.js'], {
+            cwd: openWcRollupExampleDir,
+          });
+          const report = JSON.parse(readFileSync(join(openWcRollupDist, 'build-report.json'), 'utf8'));
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: true, log: stdout.trim(), report }));
+        } catch (error) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, log: String(error.stdout || error.message).trim() }));
+        }
+        return;
+      }
       const relative = decodeURIComponent(req.url.split('?')[0] || '').replace(/^\//, '') || 'index.html';
       const file = join(openWcRollupDist, relative);
       if (!file.startsWith(openWcRollupDist) || !existsSync(file) || statSync(file).isDirectory()) {

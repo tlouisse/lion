@@ -2,10 +2,14 @@
    through the repo root node_modules, which is the point: the example bundles the Lion in this checkout. */
 import { html, render } from 'lit';
 
-// The app is one entry with two imports. Everything these pull in - lit, the Lion base classes, the
-// localize machinery, the validators - ends up in a single bundle, and nothing that is not imported does.
+// Two systems of @lion/ui, on purpose: the form side (input, button) and the overlays (dialog, tooltip,
+// drawer). Each system ends up in its own chunk (see `manualChunks` in server/rollup.config.js), so the
+// report says what each one costs instead of lumping them into one "lion" number.
 import '@lion/ui/define/lion-input.js';
 import '@lion/ui/define/lion-button.js';
+import '@lion/ui/define/lion-dialog.js';
+import '@lion/ui/define/lion-tooltip.js';
+import '@lion/ui/define/lion-drawer.js';
 
 function greet() {
   const input = document.querySelector('#name');
@@ -20,6 +24,31 @@ render(
       <lion-button @click=${() => greet()}>Greet</lion-button>
     </p>
     <p id="output">Waiting for a name…</p>
+
+    <h2>Overlays</h2>
+    <p class="row">
+      <lion-dialog>
+        <lion-button slot="invoker">Open dialog</lion-button>
+        <div slot="content" class="panel">
+          <p>A modal dialog, from the overlays system.</p>
+          <lion-button @click=${event => event.target.closest('lion-dialog').close()}
+            >Close</lion-button
+          >
+        </div>
+      </lion-dialog>
+
+      <lion-tooltip>
+        <lion-button slot="invoker">Hover for a tooltip</lion-button>
+        <span slot="content">Rendered in the overlay container, not in this subtree.</span>
+      </lion-tooltip>
+
+      <lion-drawer>
+        <lion-button slot="invoker">Toggle drawer</lion-button>
+        <div slot="content" class="panel">
+          <p>A drawer, same overlay machinery, different placement.</p>
+        </div>
+      </lion-drawer>
+    </p>
   `,
   document.querySelector('#app'),
 );

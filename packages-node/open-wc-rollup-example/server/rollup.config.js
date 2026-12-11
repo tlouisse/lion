@@ -19,6 +19,58 @@ const preset = createSpaConfig({
   developmentMode: false,
 });
 
+// Which subsystem a file of @lion/ui belongs to. The bars in the playground's tree and the report's bundle
+// list are these names: lion-core (the base classes and helpers), lion-forms (form-core and everything that
+// builds on it), lion-overlays (dialog, drawer, tooltip, the overlay container itself), lion-localize, and
+// lion-components for the rest (accordion, calendar, tabs, menu, …).
+const LION_SYSTEMS = new Map([
+  ['lion-core', ['core', 'helpers']],
+  ['lion-localize', ['localize']],
+  [
+    'lion-forms',
+    [
+      'form-core',
+      'form',
+      'form-integrations',
+      'input',
+      'input-amount',
+      'input-amount-dropdown',
+      'input-date',
+      'input-datepicker',
+      'input-email',
+      'input-file',
+      'input-iban',
+      'input-range',
+      'input-stepper',
+      'input-tel',
+      'input-tel-dropdown',
+      'fieldset',
+      'checkbox-group',
+      'radio-group',
+      'select',
+      'select-rich',
+      'listbox',
+      'combobox',
+      'switch',
+      'textarea',
+    ],
+  ],
+  ['lion-overlays', ['overlays', 'dialog', 'drawer', 'tooltip']],
+]);
+
+const lionSystemFor = id => {
+  // `exports/define/lion-dialog.js` is a define shim, and it belongs with the thing it defines.
+  const define = id.match(/exports\/define\/lion-([^/]+)\.js$/);
+  const dir = define ? define[1] : id.match(/\/packages\/ui\/components\/([^/]+)\//)?.[1];
+  if (dir) {
+    for (const [system, dirs] of LION_SYSTEMS) {
+      if (dirs.some(candidate => dir === candidate || dir.startsWith(`${candidate}-`)))
+        return system;
+    }
+  }
+  return 'lion-components';
+};
+
 let moduleCount = 0;
 
 /**
@@ -43,9 +95,9 @@ const buildReport = {
     // The split is the point of `manualChunks` below: lion-* is @lion/ui, vendor-* everything else external,
     // app this app's own code. Their sizes are what "how big is Lion here" actually means.
     const bundles = chunks
-      .filter(chunk => chunk.isEntry || chunk.name === 'lion' || chunk.name === 'vendor')
+      .filter(chunk => chunk.isEntry || Boolean(chunk.name))
       .map(chunk => ({
-        name: chunk.isEntry ? 'app' : chunk.name,
+        name: chunk.isEntry ? 'app' : (chunk.name ?? `chunk-${chunk.fileName}`),
         file: chunk.fileName,
         bytes: Buffer.byteLength(chunk.code),
       }))
@@ -89,10 +141,11 @@ export default {
     // Readable chunk names, so the output folder says which is which.
     chunkFileNames: '[name]-[hash].js',
     manualChunks(id) {
-      // A workspace package is reached through the repo's own packages/ folder, not node_modules, so both
-      // spellings are checked: everything of @lion/ui (or an installed @lion/*) is Lion, everything else
-      // that comes from node_modules is third-party.
-      if (id.includes('/packages/ui/') || id.includes('/node_modules/@lion/')) return 'lion';
+      // Per system, not one "lion" blob: @lion/ui is a monorepo of subsystems (packages/ui/components/<x>),
+      // and a single number hides which of them costs what. A workspace package is reached through the
+      // repo's own packages/ folder, not node_modules, so both spellings are checked.
+      if (id.includes('/packages/ui/') || id.includes('/node_modules/@lion/'))
+        return lionSystemFor(id);
       if (id.includes('/node_modules/')) return 'vendor';
       return undefined;
     },

@@ -26,9 +26,9 @@ the `<script type="module">` out of `client/index.html` and carries the real plu
 | `@web/rollup-plugin-html`             | takes `index.html` as input, writes the hashed script tag back into `dist/index.html` |
 | `@web/rollup-plugin-polyfills-loader` | feature-detected polyfills for older browsers                                         |
 
-The output is split by `manualChunks` in `server/rollup.config.js`, so the report can answer "how big is
-Lion here" without guessing: `lion-*` is `@lion/ui`, `vendor-*` is everything else from `node_modules`,
-`app` is this app's own code.
+The output is split by `manualChunks` in `server/rollup.config.js` **per Lion system**, so the report answers
+"what does each one cost" instead of one number: `lion-forms`, `lion-overlays`, `lion-core`,
+`lion-localize`, `lion-components` (the rest), `vendor` (everything else from `node_modules`) and `app`.
 
 Measured on this checkout (`rollup 3.30.0`, `@open-wc/building-rollup 3.0.2`):
 
@@ -39,8 +39,7 @@ Measured on this checkout (`rollup 3.30.0`, `@open-wc/building-rollup 3.0.2`):
 | `0ab023df.js` (app)  | 457    | `client/app.js`                |
 | `ef060af6.css`       | 210    | the stylesheet, extracted      |
 
-`lion-input` and `lion-button` are in the Lion bundle, `lion-select` is **not** - it is never imported,
-and `treeshake` drops it.
+Nothing that is not imported is in there: `lion-select` has no import, so no chunk carries it.
 
 ## Why its own install
 
@@ -56,9 +55,17 @@ wants 3.x. The lockfile pins `rollup@3.30.0`, so the install is still reproducib
 
 ## The app
 
-`client/app.js` imports two `@lion/ui` define modules and renders a `lion-input` plus a `lion-button` with
-`lit`. Lion components are unstyled by design - a design system's skin lives outside the component - so the
+`client/app.js` imports two systems of `@lion/ui` - forms (`lion-input`, `lion-button`) and overlays
+(`lion-dialog`, `lion-tooltip`, `lion-drawer`) - and renders them with `lit`. The overlays open on click and
+render into Lion's own overlay container, so the demo exercises real overlay machinery, not just definitions. Lion components are unstyled by design - a design system's skin lives outside the component - so the
 page shows the browser's own input chrome; the wiring, the model value and the click handler are Lion's.
+
+## Running the build from the playground
+
+The playground tab shows these files and has a **Run server/build.js** button. In dev that button POSTs to
+`/open-wc-rollup/build`, an Astro dev-only endpoint that runs this same `server/build.js` and answers with the
+report; the tab then refetches the generated files and reloads the preview. A static deploy has no Node, so
+the endpoint answers 501 and the tab says so instead of pretending.
 
 ## Structure
 
