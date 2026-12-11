@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "name": "open-wc-rollup-example",
+  "description": "A Lion app bundled with rollup and the real @open-wc/building-rollup plugins, served by a small node server.",
+  "type": "module",
+  "scripts": {
+    "build": "rollup --config rollup.config.mjs",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "@open-wc/building-rollup": "^3.0.2"
+  }
+}

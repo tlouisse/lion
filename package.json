@@ -52,7 +52,8 @@
   "workspaces": [
     "packages/*",
     "packages-node/*",
-    "test/typescript-legacy"
+    "test/typescript-legacy",
+    "!packages-node/open-wc-rollup-example"
   ],
   "dependencies": {
     "@playwright/test": "^1.61.0",
