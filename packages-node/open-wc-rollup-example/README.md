@@ -2,15 +2,15 @@
 
 A client/server example in the literal sense. `client/` is the input - an `index.html` and the module it
 names - and it is a plain folder with no build config in it. Everything rollup does happens in `server/`:
-`server/build.mjs` runs rollup with the real `@open-wc/building-rollup` package, and `server/serve.mjs`
+`server/build.js` runs rollup with the real `@open-wc/building-rollup` package, and `server/serve.js`
 serves the output. The browser loads one bundle and nothing else. Nothing here imitates rollup.
 
 ## Run it
 
 ```bash
 npm install          # isolated: this folder is excluded from the monorepo workspaces
-npm run build        # server/build.mjs runs server/rollup.config.js: client/ -> client/dist/
-npm start            # server/serve.mjs: serves dist/ on http://localhost:4321
+npm run build        # server/build.js runs server/rollup.config.js: client/ -> client/dist/
+npm start            # server/serve.js: serves dist/ on http://localhost:4321
 ```
 
 ## What the build actually is
@@ -55,7 +55,7 @@ page shows the browser's own input chrome; the wiring, the model value and the c
 ```
 client/            # the input: index.html + app.js, nothing to configure
 server/rollup.config.js  # the build itself: rollup + the open-wc preset
-server/build.mjs         # runs that config (three lines)
-server/serve.mjs   # serves dist/
+server/build.js         # runs that config (three lines)
+server/serve.js   # serves dist/
 client/dist/       # the build output the browser loads
 ```

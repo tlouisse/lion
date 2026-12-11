@@ -9,7 +9,9 @@ const dist = join(import.meta.dirname, 'client', 'dist');
 const site = join(import.meta.dirname, '..', '..', '_site');
 
 if (!existsSync(dist)) {
-  console.warn('open-wc-rollup: no client/dist/ - run `npm install && npm run build` in this folder to serve it.');
+  console.warn(
+    'open-wc-rollup: no client/dist/ - run `npm install && npm run build` in this folder to serve it.',
+  );
   process.exit(0);
 }
 if (!existsSync(site)) {

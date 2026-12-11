@@ -19,7 +19,9 @@ if (!existsSync(join(root, 'index.html'))) {
 }
 
 const server = createServer((request, response) => {
-  const requested = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+  const requested = normalize(
+    decodeURIComponent(new URL(request.url, 'http://localhost').pathname),
+  );
   let file = join(root, requested);
   if (!file.startsWith(root)) {
     response.writeHead(403).end('forbidden');
@@ -28,7 +30,9 @@ const server = createServer((request, response) => {
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   if (!existsSync(file)) file = join(root, 'index.html');
 
-  response.writeHead(200, { 'content-type': types.get(extname(file)) || 'application/octet-stream' });
+  response.writeHead(200, {
+    'content-type': types.get(extname(file)) || 'application/octet-stream',
+  });
   createReadStream(file).pipe(response);
 });
 

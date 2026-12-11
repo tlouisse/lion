@@ -1374,9 +1374,15 @@ button.addEventListener('click', () => {
         rollupApp: {
           label: 'rollup (lion app)',
           hint: 'real build',
-          note: "Every rollup call for this tab happened on the server: server/rollup.config.js imports the real @open-wc/building-rollup preset and server/build.mjs runs it over client/ - index.html, app.js and styles.css - writing client/dist/. Those generated files are in the tree too, greyed and read-only, with their real sizes; opening one shows the bytes the build wrote. viewer.html only loads that output and the build report beside it. Nothing is bundled in the browser; the in-tab bundler is the sibling rollup tab, kept as the contrast.",
+          note: "Every rollup call for this tab happened on the server: server/rollup.config.js imports the real @open-wc/building-rollup preset and server/build.js runs it over client/ - index.html, app.js and styles.css - writing client/dist/. server/client/ is the same input as the server reads it (read-only, mirrored, not a second copy you can edit). The generated files are in the tree too, greyed and read-only, with their real sizes; opening one shows the bytes the build wrote. viewer.html only loads that output and the build report beside it. Nothing is bundled in the browser; the in-tab bundler is the sibling rollup tab, kept as the contrast.",
           preview: 'viewer.html',
+          hideDeps: true,
           generated: { into: 'client/dist' },
+          mirror: {
+            'server/client/index.html': 'client/index.html',
+            'server/client/app.js': 'client/app.js',
+            'server/client/styles.css': 'client/styles.css',
+          },
           open: ['server/rollup.config.js', 'client/index.html', 'client/app.js'],
           active: 'server/rollup.config.js',
           files: {
@@ -1547,7 +1553,7 @@ button.addEventListener('click', () => {
               "",
               "export default { ...preset, input, plugins: [...preset.plugins, buildReport] };",
             ].join('\n'),
-            'server/build.mjs': [
+            'server/build.js': [
               "/* eslint-disable import/no-extraneous-dependencies -- rollup arrives as @open-wc/building-rollup's peer",
               "   rather than a declared dependency (see README: the repo's version linter allows one rollup version), and",
               "   the preset is a devDependency because this build is a dev step. */",
@@ -3113,12 +3119,19 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         busy.hidden = true;
         showBoundary(checkBoundary(config.files));
 
-        // Build output a mode declares (`generated`), fetched from where the portal serves it - the rollup tab
-        // shows what a Node build produced, and 100 kB of minified bundle does not belong inside this page.
-        // Read-only, greyed and sized in the tree, exactly like a run's own output (same two maps).
+        // Two kinds of row that are not the mode's own source: the client input as the server sees it
+        // (`mirror`, same bytes, read-only) and build output a mode declares (`generated`, fetched from where
+        // the portal serves it). Both go into the same readonlyFiles/generatedFiles maps a run report fills,
+        // so the tree greys them and the editor refuses edits - and 100 kB of bundle never enters this page.
+        const extraTreeEntries = {};
+        if (config.mirror) {
+          for (const [target, source] of Object.entries(config.mirror)) {
+            readonlyFiles.add(target);
+            generatedFiles.set(target, config.files[source] ?? '');
+            extraTreeEntries[target] = '';
+          }
+        }
         if (config.generated) {
-          // Not derived from the preview iframe's path: this runs on the page, whose own url has no
-          // `/lion-playground/` segment. The portal's base is the same one the middleware answers on.
           const generatedBase = `${base}open-wc-rollup`;
           try {
             const reportResponse = await fetch(`${generatedBase}/build-report.json`, { cache: 'no-store' });
@@ -3132,19 +3145,22 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
               readonlyFiles.add(key);
               generatedFiles.set(key, content);
               generatedSizes.set(key, new TextEncoder().encode(content).length);
-            }
-            if (names.length) {
-              // The whole tree again, not only the new rows: `renderTree` renders what it is given, so a
-              // dist-only call would leave the editor with the build output and nothing else in it.
-              fileTree = renderTree(fileTree, {
-                ...Object.fromEntries(Object.entries(config.files)),
-                ...currentDepsEntries,
-                ...Object.fromEntries(names.map(name => [`${config.generated.into}/${name}`, ''])),
-              });
+              extraTreeEntries[key] = '';
             }
           } catch {
-            // No build on this origin: the tree simply shows no output, and the preview says why.
+            // No build on this origin: the tree shows no output, and the preview says why.
           }
+        }
+        if (Object.keys(extraTreeEntries).length) {
+          // The whole tree again: `renderTree` renders what it is given, so only the new rows would leave the
+          // editor with the output and none of the source.
+          fileTree = renderTree(fileTree, {
+            ...Object.fromEntries(Object.entries(config.files)),
+            // A mode that shows a build's own input and output does not also need the transitive package
+            // rows in between: `deps` would push the output below the fold in a short pane.
+            ...(config.hideDeps ? {} : currentDepsEntries),
+            ...extraTreeEntries,
+          });
         }
       };
 

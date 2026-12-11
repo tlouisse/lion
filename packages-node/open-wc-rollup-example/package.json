@@ -4,8 +4,8 @@
   "description": "A Lion app bundled with rollup and the real @open-wc/building-rollup plugins, served by a small node server.",
   "type": "module",
   "scripts": {
-    "build": "node server/build.mjs",
-    "start": "node server/serve.mjs"
+    "build": "node server/build.js",
+    "start": "node server/serve.js"
   },
   "devDependencies": {
     "@open-wc/building-rollup": "^3.0.2"
