@@ -4,7 +4,7 @@ import { extname, join, normalize } from 'node:path';
 
 // The server half of the example: it serves what server/build.mjs built. It knows nothing about Lion or rollup -
 // `npm run build` produced dist/, and this is the thing the browser talks to.
-const root = join(import.meta.dirname, '..', 'dist');
+const root = join(import.meta.dirname, '..', 'client', 'dist');
 const port = Number(process.env.PORT || 4321);
 const types = new Map([
   ['.html', 'text/html; charset=utf-8'],

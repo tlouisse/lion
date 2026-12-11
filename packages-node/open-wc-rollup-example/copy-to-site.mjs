@@ -5,11 +5,11 @@ import { join } from 'node:path';
 // disk (the astro middleware), and a static build has to carry a copy - this is the copy step, run from the
 // portal's build. A checkout that never installed this example has no dist and is not a failure: the portal
 // still builds, and the tab says how to produce it.
-const dist = join(import.meta.dirname, 'dist');
+const dist = join(import.meta.dirname, 'client', 'dist');
 const site = join(import.meta.dirname, '..', '..', '_site');
 
 if (!existsSync(dist)) {
-  console.warn('open-wc-rollup: no dist/ - run `npm install && npm run build` in this folder to serve it.');
+  console.warn('open-wc-rollup: no client/dist/ - run `npm install && npm run build` in this folder to serve it.');
   process.exit(0);
 }
 if (!existsSync(site)) {
@@ -18,4 +18,4 @@ if (!existsSync(site)) {
 }
 
 cpSync(dist, join(site, 'open-wc-rollup'), { recursive: true });
-console.log('open-wc-rollup: copied dist/ -> _site/open-wc-rollup/');
+console.log('open-wc-rollup: copied client/dist/ -> _site/open-wc-rollup/');

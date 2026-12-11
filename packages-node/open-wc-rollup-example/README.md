@@ -9,13 +9,13 @@ serves the output. The browser loads one bundle and nothing else. Nothing here i
 
 ```bash
 npm install          # isolated: this folder is excluded from the monorepo workspaces
-npm run build        # server/build.mjs: client/index.html + client/app.js -> dist/
+npm run build        # server/build.mjs runs server/rollup.config.js: client/ -> client/dist/
 npm start            # server/serve.mjs: serves dist/ on http://localhost:4321
 ```
 
 ## What the build actually is
 
-`server/build.mjs` uses `createSpaConfig` from `@open-wc/building-rollup@3.0.2` - the preset that reads
+`server/rollup.config.js` uses `createSpaConfig` from `@open-wc/building-rollup@3.0.2` - the preset that reads
 the `<script type="module">` out of `client/index.html` and carries the real plugin stack:
 
 | plugin                                | what it does here                                                                     |
@@ -54,7 +54,8 @@ page shows the browser's own input chrome; the wiring, the model value and the c
 
 ```
 client/            # the input: index.html + app.js, nothing to configure
-server/build.mjs   # rollup + open-wc preset run here (Node), writes dist/ and dist/build-report.json
+server/rollup.config.js  # the build itself: rollup + the open-wc preset
+server/build.mjs         # runs that config (three lines)
 server/serve.mjs   # serves dist/
-dist/              # the build output the browser loads
+client/dist/       # the build output the browser loads
 ```

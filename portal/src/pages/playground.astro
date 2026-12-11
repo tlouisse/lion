@@ -615,6 +615,12 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
               // file-type one - two icons on a dimmed row read as noise, and the lock alone already answers
               // the one question a greyed-out row raises ("why can't I edit this").
               const item = treeItem(parent, part, isReadonly ? 'lock' : iconForFile(part));
+              if (generatedSizes.has(child.file)) {
+                const size = document.createElement('span');
+                size.className = 'tree-hint';
+                size.textContent = `${(generatedSizes.get(child.file) / 1024).toFixed(1)} kB`;
+                item.append(size);
+              }
               item.dataset.file = child.file;
               if (isPackageName) {
                 item.dataset.readonly = '';
@@ -1368,12 +1374,14 @@ button.addEventListener('click', () => {
         rollupApp: {
           label: 'rollup (lion app)',
           hint: 'real build',
-          note: "The app in this tab was built by a real rollup run in Node - packages-node/open-wc-rollup-example, using the createSpaConfig preset from @open-wc/building-rollup (html entry, node-resolve, babel, terser, polyfills-loader). The portal serves that dist/ at /open-wc-rollup/ and this page reads dist/build-report.json, so the versions and byte counts are the build's own. Nothing is bundled in the browser here; the in-tab bundler is the sibling rollup tab, kept as the contrast.",
-          open: ['client/index.html', 'client/main.js'],
-          active: 'client/main.js',
+          note: "Every rollup call for this tab happened on the server: server/rollup.config.js imports the real @open-wc/building-rollup preset and server/build.mjs runs it over client/ - index.html, app.js and styles.css - writing client/dist/. Those generated files are in the tree too, greyed and read-only, with their real sizes; opening one shows the bytes the build wrote. viewer.html only loads that output and the build report beside it. Nothing is bundled in the browser; the in-tab bundler is the sibling rollup tab, kept as the contrast.",
+          preview: 'viewer.html',
+          generated: { into: 'client/dist' },
+          open: ['server/rollup.config.js', 'client/index.html', 'client/app.js'],
+          active: 'server/rollup.config.js',
           files: {
-            'client/index.html': [
-              '<link rel="stylesheet" href="./styles.css">',
+            'viewer.html': [
+              '<link rel="stylesheet" href="./viewer.css">',
               '<h1>A Lion app, built by rollup</h1>',
               '<p>What you see below is a real <code>npm run build</code>: Node, rollup and the actual',
               '@open-wc/building-rollup preset. The numbers are the build report it wrote.</p>',
@@ -1381,10 +1389,10 @@ button.addEventListener('click', () => {
               '<iframe id="app" title="The built Lion app" hidden></iframe>',
               '<script type="module" src="./main.js"><\/script>',
             ].join('\n'),
-            'client/main.js': [
-              "// The tab shows the real build: packages-node/open-wc-rollup-example is built by Node with rollup and the",
-              "// actual @open-wc/building-rollup preset, and its dist/ is served next to this page. Nothing is bundled in",
-              "// the browser here - this only loads that output and reads the report the build wrote beside it.",
+            'main.js': [
+              "// The tab shows a build that already happened: packages-node/open-wc-rollup-example is built by Node with",
+              "// rollup and the actual @open-wc/building-rollup preset, and its client/dist/ is served next to this page.",
+              "// Nothing is bundled here - this loads that output and reads the report the build wrote beside it.",
               "const base = `${location.pathname.split('/lion-playground/')[0]}/`;",
               "const root = `${base}open-wc-rollup`;",
               "const reportEl = document.querySelector('#report');",
@@ -1396,7 +1404,7 @@ button.addEventListener('click', () => {
               "  const report = await response.json();",
               "  reportEl.textContent = [",
               "    `rollup ${report.rollup} + @open-wc/building-rollup ${report.openWcBuildingRollup}`,",
-              "    `input ${report.input} -> ${report.entry} (${report.entryBytes.toLocaleString('en-US')} bytes)`,",
+              "    `input ${report.input} -> ${report.output}/${report.entry} (${report.entryBytes.toLocaleString('en-US')} bytes)`,",
               "    `${report.modules} modules, ${report.chunks} chunks, ${report.assets} assets`,",
               "  ].join('\\n');",
               "  frame.src = `${root}/index.html`;",
@@ -1408,7 +1416,7 @@ button.addEventListener('click', () => {
               "    'Then reload this tab.';",
               "}",
             ].join('\n'),
-            'client/styles.css': `iframe {
+            'viewer.css': `iframe {
   width: 100%;
   min-height: 260px;
   border: 1px solid #ccc;
@@ -1416,6 +1424,142 @@ button.addEventListener('click', () => {
   background: #fff;
 }
 `,
+            'client/index.html': [
+              '<!doctype html>',
+              '<html lang="en">',
+              '  <head>',
+              '    <meta charset="utf-8" />',
+              '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
+              '    <title>A Lion app, bundled by rollup</title>',
+              '    <link rel="stylesheet" href="./styles.css" />',
+              '  </head>',
+              '  <body>',
+              '    <h1>A Lion app, bundled by rollup</h1>',
+              '    <p>@lion/ui components, run through the real @open-wc/building-rollup config.</p>',
+              '',
+              '    <div id="app"></div>',
+              '',
+              '    <!-- client/app.js is the only module the browser loads: everything under it is in the bundle. -->',
+              '    <script type="module" src="./app.js"><\/script>',
+              '  </body>',
+              '</html>',
+            ].join('\n'),
+            'client/app.js': [
+              "/* eslint-disable import/no-extraneous-dependencies -- @lion/ui is this monorepo's own package; it resolves",
+              "   through the repo root node_modules, which is the point: the example bundles the Lion in this checkout. */",
+              "import { html, render } from 'lit';",
+              "",
+              "// The app is one entry with two imports. Everything these pull in - lit, the Lion base classes, the",
+              "// localize machinery, the validators - ends up in a single bundle, and nothing that is not imported does.",
+              "import '@lion/ui/define/lion-input.js';",
+              "import '@lion/ui/define/lion-button.js';",
+              "",
+              "function greet() {",
+              "  const input = document.querySelector('#name');",
+              "  const name = input.modelValue;",
+              "  document.querySelector('#output').textContent = name ? `Hello, ${name}!` : 'Type a name first.';",
+              "}",
+              "",
+              "render(",
+              "  html`",
+              "    <lion-input id=\"name\" label=\"Your name\" .modelValue=${''}></lion-input>",
+              "    <p>",
+              "      <lion-button @click=${() => greet()}>Greet</lion-button>",
+              "    </p>",
+              "    <p id=\"output\">Waiting for a name\u2026</p>",
+              "  `,",
+              "  document.querySelector('#app'),",
+              ");",
+            ].join('\n'),
+            'client/styles.css': `body {
+        font: 16px/1.5 system-ui, sans-serif;
+        margin: 2rem auto;
+        max-width: 32rem;
+      }
+      #output {
+        margin-top: 1rem;
+        font-family: ui-monospace, monospace;
+      }
+`,
+            'server/rollup.config.js': [
+              "import { readFileSync } from 'node:fs';",
+              "import { createRequire } from 'node:module';",
+              "import { VERSION as rollupVersion } from 'rollup';",
+              "import { createSpaConfig } from '@open-wc/building-rollup';",
+              "",
+              "// This file is the build, and it is a server file: rollup and the open-wc preset run in Node, reading",
+              "// client/ and writing client/dist/. The browser never sees any of it.",
+              "const input = './client/index.html';",
+              "",
+              "// createSpaConfig is the open-wc preset for an app with an index.html entry: it reads the <script",
+              "// type=\"module\"> tags out of the html (@web/rollup-plugin-html), resolves bare imports from node_modules",
+              "// (@rollup/plugin-node-resolve), transpiles what needs it (@rollup/plugin-babel), minifies",
+              "// (@rollup/plugin-terser) and writes the hashed bundle back into a built index.html. The preset's own",
+              "// plugin list is kept below and only extended - never replaced.",
+              "const preset = createSpaConfig({",
+              "  input,",
+              "  outputDir: 'client/dist',",
+              "  injectServiceWorker: false,",
+              "  developmentMode: false,",
+              "});",
+              "",
+              "let moduleCount = 0;",
+              "",
+              "/**",
+              " * Writes what the build actually did next to its output (`client/dist/build-report.json`), so a page can",
+              " * show real numbers instead of a claim about them: versions, entry chunk and its size, module and asset",
+              " * counts. Timings are left out on purpose - they move with the machine and would make two builds of the",
+              " * same code differ.",
+              " */",
+              "const buildReport = {",
+              "  name: 'build-report',",
+              "  // `getModuleIds` belongs to the build phase: in `generateBundle` rollup has already handed the graph over.",
+              "  buildEnd() {",
+              "    moduleCount = [...this.getModuleIds()].length;",
+              "  },",
+              "  generateBundle(_options, bundle) {",
+              "    const require = createRequire(import.meta.url);",
+              "    const openWcVersion = JSON.parse(",
+              "      readFileSync(require.resolve('@open-wc/building-rollup/package.json'), 'utf8'),",
+              "    ).version;",
+              "    const chunks = Object.values(bundle).filter(item => item.type === 'chunk');",
+              "    const entryChunk = chunks.find(chunk => chunk.isEntry);",
+              "    const report = {",
+              "      rollup: rollupVersion,",
+              "      openWcBuildingRollup: openWcVersion,",
+              "      input,",
+              "      output: 'client/dist',",
+              "      entry: entryChunk ? entryChunk.fileName : null,",
+              "      entryBytes: entryChunk ? Buffer.byteLength(entryChunk.code) : 0,",
+              "      modules: moduleCount,",
+              "      chunks: chunks.length,",
+              "      assets: Object.values(bundle).filter(item => item.type === 'asset').length,",
+              "    };",
+              "",
+              "    this.emitFile({ type: 'asset', fileName: 'build-report.json', source: JSON.stringify(report, null, 2) });",
+              "    console.log(",
+              "      `built ${report.input} -> ${report.output}/${report.entry} (${report.entryBytes} bytes), ` +",
+              "        `${report.modules} modules, ${report.chunks} chunks - rollup ${report.rollup}, ` +",
+              "        `@open-wc/building-rollup ${report.openWcBuildingRollup}`,",
+              "    );",
+              "  },",
+              "};",
+              "",
+              "export default { ...preset, input, plugins: [...preset.plugins, buildReport] };",
+            ].join('\n'),
+            'server/build.mjs': [
+              "/* eslint-disable import/no-extraneous-dependencies -- rollup arrives as @open-wc/building-rollup's peer",
+              "   rather than a declared dependency (see README: the repo's version linter allows one rollup version), and",
+              "   the preset is a devDependency because this build is a dev step. */",
+              "import { rollup } from 'rollup';",
+              "import config from './rollup.config.js';",
+              "",
+              "// Runs the build in server/rollup.config.js. Keeping the two apart is the point: the config is the thing you",
+              "// read, and this is the three lines that execute it.",
+              "const bundle = await rollup(config);",
+              "await bundle.write(config.output);",
+              "await bundle.close();",
+            ].join('\n'),
           },
         },
         rollupNode: {
@@ -2538,6 +2682,9 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
       // one place that decides "readonly", read by `openFile`'s `editor.readonly` toggle and by the tree's
       // lock icon, so the two can never disagree about which files these are.
       const readonlyFiles = new Set();
+      // Byte counts for rows that are generated output, so the tree can say how big a file is without the
+      // editor being opened (filled next to `generatedFiles`, keyed the same way).
+      const generatedSizes = new Map();
       // What a run actually wrote (see the message listener below) - content, not a project.config entry;
       // see `openFile`'s `generatedView` swap for why this is kept separate instead.
       const generatedFiles = new Map();
@@ -2806,6 +2953,7 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         mode = name;
         readonlyFiles.clear();
         generatedFiles.clear();
+        generatedSizes.clear();
         for (const externalName of Object.keys(externalOrigin)) readonlyFiles.add(externalName);
         const config = modes[name];
         // The mode is an attribute too, for the one thing CSS does with it: a server has no page (see the stylesheet).
@@ -2872,7 +3020,9 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         // untouched even though project.config (below) had already updated. Clearing the property
         // first forces the change to register regardless of whether the new value differs from the
         // old one - cheap, and correct for any future non-run mode too, not just these two.
-        const nextHtmlFile = config.run ? 'index.html' : 'client/index.html';
+        // A mode whose preview is not its own client document - the rollup tab shows a built app, not the
+        // folder it was built from - names its entry; the rest keep the two defaults.
+        const nextHtmlFile = config.preview ?? (config.run ? 'index.html' : 'client/index.html');
         if (preview.htmlFile === nextHtmlFile) preview.htmlFile = '';
         preview.htmlFile = nextHtmlFile;
         // Every package the import map resolves for this mode, shown as a greyed, readonly "node_modules"
@@ -2962,6 +3112,40 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         // in place rather than when a message arrives, or the indicator would spin forever.
         busy.hidden = true;
         showBoundary(checkBoundary(config.files));
+
+        // Build output a mode declares (`generated`), fetched from where the portal serves it - the rollup tab
+        // shows what a Node build produced, and 100 kB of minified bundle does not belong inside this page.
+        // Read-only, greyed and sized in the tree, exactly like a run's own output (same two maps).
+        if (config.generated) {
+          // Not derived from the preview iframe's path: this runs on the page, whose own url has no
+          // `/lion-playground/` segment. The portal's base is the same one the middleware answers on.
+          const generatedBase = `${base}open-wc-rollup`;
+          try {
+            const reportResponse = await fetch(`${generatedBase}/build-report.json`, { cache: 'no-store' });
+            const report = reportResponse.ok ? await reportResponse.json() : null;
+            const names = (report ? ['index.html', report.entry, 'build-report.json'] : []).filter(Boolean);
+            for (const name of names) {
+              const response = await fetch(`${generatedBase}/${name}`, { cache: 'no-store' });
+              if (!response.ok) continue;
+              const content = await response.text();
+              const key = `${config.generated.into}/${name}`;
+              readonlyFiles.add(key);
+              generatedFiles.set(key, content);
+              generatedSizes.set(key, new TextEncoder().encode(content).length);
+            }
+            if (names.length) {
+              // The whole tree again, not only the new rows: `renderTree` renders what it is given, so a
+              // dist-only call would leave the editor with the build output and nothing else in it.
+              fileTree = renderTree(fileTree, {
+                ...Object.fromEntries(Object.entries(config.files)),
+                ...currentDepsEntries,
+                ...Object.fromEntries(names.map(name => [`${config.generated.into}/${name}`, ''])),
+              });
+            }
+          } catch {
+            // No build on this origin: the tree simply shows no output, and the preview says why.
+          }
+        }
       };
 
       // Every edit is a new build: the boundary is re-checked against the files as they are now, so moving an `fs`

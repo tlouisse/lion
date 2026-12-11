@@ -169,7 +169,7 @@ const serveDepsFromNodeModules = {
 // shows. Dev serves `dist/` straight off disk; a static build carries a copy made by
 // `prepare-open-wc-rollup:vendor` (`_site/open-wc-rollup/`). A checkout that never installed the example has
 // no `dist/` and is not an error - the tab prints the two commands that produce it.
-const openWcRollupDist = fileURLToPath(new URL('../packages-node/open-wc-rollup-example/dist', import.meta.url));
+const openWcRollupDist = fileURLToPath(new URL('../packages-node/open-wc-rollup-example/client/dist', import.meta.url));
 const openWcRollupTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
