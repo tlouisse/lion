@@ -617,7 +617,9 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
               const item = treeItem(parent, part, isReadonly ? 'lock' : iconForFile(part));
               if (generatedSizes.has(child.file)) {
                 const size = document.createElement('span');
-                size.className = 'tree-hint';
+                // Next to the name, not at the far right of a wide row: the row is as wide as the pane, and a
+                // size parked 1200px away from its file reads as decoration, not as that file's size.
+                size.className = 'tree-size';
                 size.textContent = `${(generatedSizes.get(child.file) / 1024).toFixed(1)} kB`;
                 item.append(size);
               }
@@ -1376,6 +1378,9 @@ button.addEventListener('click', () => {
           hint: 'real build',
           note: "Every rollup call for this tab happened on the server: server/rollup.config.js imports the real @open-wc/building-rollup preset and server/build.js runs it over client/ - index.html, app.js and styles.css - writing client/dist/. server/client/ is the same input as the server reads it (read-only, mirrored, not a second copy you can edit). The generated files are in the tree too, greyed and read-only, with their real sizes; opening one shows the bytes the build wrote. viewer.html only loads that output and the build report beside it. Nothing is bundled in the browser; the in-tab bundler is the sibling rollup tab, kept as the contrast.",
           preview: 'viewer.html',
+          // The viewer and its module are the tab's frame, not part of the demo's subject: kept served,
+          // left out of the tree so the tree is exactly client/ and server/.
+          hideTree: ['viewer.html', 'main.js', 'viewer.css'],
           hideDeps: true,
           generated: { into: 'client/dist' },
           mirror: {
@@ -1408,10 +1413,13 @@ button.addEventListener('click', () => {
               "  const response = await fetch(`${root}/build-report.json`, { cache: 'no-store' });",
               "  if (!response.ok) throw new Error(`build-report.json -> ${response.status}`);",
               "  const report = await response.json();",
+              "  const bundles = report.bundles ?? [];",
               "  reportEl.textContent = [",
               "    `rollup ${report.rollup} + @open-wc/building-rollup ${report.openWcBuildingRollup}`,",
-              "    `input ${report.input} -> ${report.output}/${report.entry} (${report.entryBytes.toLocaleString('en-US')} bytes)`,",
-              "    `${report.modules} modules, ${report.chunks} chunks, ${report.assets} assets`,",
+              "    `input ${report.input} -> ${report.output}/`,",
+              "    ...bundles.map(item => `${item.name.padEnd(6)} ${(item.bytes / 1024).toFixed(1).padStart(6)} kB  ${item.file}`),",
+              "    ...(report.assets ?? []).map(item => `asset  ${(item.bytes / 1024).toFixed(1).padStart(6)} kB  ${item.file}`),",
+              "    `${report.modules} modules, ${report.chunks} chunks`,",
               "  ].join('\\n');",
               "  frame.src = `${root}/index.html`;",
               "  frame.hidden = false;",
@@ -3136,7 +3144,17 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
           try {
             const reportResponse = await fetch(`${generatedBase}/build-report.json`, { cache: 'no-store' });
             const report = reportResponse.ok ? await reportResponse.json() : null;
-            const names = (report ? ['index.html', report.entry, 'build-report.json'] : []).filter(Boolean);
+            // Every bundle the report names (app, lion, vendor) plus the html that loads them and the report.
+            const names = report
+              ? [
+                  ...new Set([
+                    'index.html',
+                    ...(report.bundles?.map(item => item.file) ?? [report.entry]),
+                    ...(report.assets?.map(item => item.file) ?? []),
+                    'build-report.json',
+                  ]),
+                ]
+              : [];
             for (const name of names) {
               const response = await fetch(`${generatedBase}/${name}`, { cache: 'no-store' });
               if (!response.ok) continue;
@@ -3155,7 +3173,9 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
           // The whole tree again: `renderTree` renders what it is given, so only the new rows would leave the
           // editor with the output and none of the source.
           fileTree = renderTree(fileTree, {
-            ...Object.fromEntries(Object.entries(config.files)),
+            ...Object.fromEntries(
+              Object.entries(config.files).filter(([name]) => !(config.hideTree ?? []).includes(name)),
+            ),
             // A mode that shows a build's own input and output does not also need the transitive package
             // rows in between: `deps` would push the output below the fold in a short pane.
             ...(config.hideDeps ? {} : currentDepsEntries),
@@ -4010,6 +4030,12 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
       /* The two top-level folders are the split itself: each says where it runs, in the UI's quieter voice. */
       .playground-app #file-tree [role='treeitem'][data-side] { color: var(--pg-fg); }
       .playground-app #file-tree [role='treeitem'][data-side] .material-symbols-outlined { color: var(--pg-muted); }
+      .playground-app #file-tree .tree-size {
+        margin-left: 8px;
+        font: 400 12px/1 var(--pg-ui);
+        color: var(--pg-faint);
+        white-space: nowrap;
+      }
       .playground-app #file-tree .tree-hint {
         margin-left: auto;
         padding-left: 12px;

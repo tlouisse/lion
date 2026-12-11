@@ -26,11 +26,21 @@ the `<script type="module">` out of `client/index.html` and carries the real plu
 | `@web/rollup-plugin-html`             | takes `index.html` as input, writes the hashed script tag back into `dist/index.html` |
 | `@web/rollup-plugin-polyfills-loader` | feature-detected polyfills for older browsers                                         |
 
+The output is split by `manualChunks` in `server/rollup.config.js`, so the report can answer "how big is
+Lion here" without guessing: `lion-*` is `@lion/ui`, `vendor-*` is everything else from `node_modules`,
+`app` is this app's own code.
+
 Measured on this checkout (`rollup 3.30.0`, `@open-wc/building-rollup 3.0.2`):
 
-- entry bundle `dist/b28865f1.js`: **100,076 bytes** (minified), 37 files / 104 kB precached total;
-- `lion-input` and `lion-button` are in the bundle, `lion-select` is **not** - it is never imported, and
-  `treeshake` drops it.
+| bundle               | bytes  | what                           |
+| -------------------- | ------ | ------------------------------ |
+| `lion-f4262d9b.js`   | 85,197 | `@lion/ui` and its own imports |
+| `vendor-ee858ee5.js` | 18,733 | `lit`, `lit-html`, `@lit/*`, … |
+| `0ab023df.js` (app)  | 457    | `client/app.js`                |
+| `ef060af6.css`       | 210    | the stylesheet, extracted      |
+
+`lion-input` and `lion-button` are in the Lion bundle, `lion-select` is **not** - it is never imported,
+and `treeshake` drops it.
 
 ## Why its own install
 
