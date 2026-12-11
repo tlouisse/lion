@@ -94,10 +94,14 @@ const buildReport = {
     const entryChunk = chunks.find(chunk => chunk.isEntry);
     // The split is the point of `manualChunks` below: lion-* is @lion/ui, vendor-* everything else external,
     // app this app's own code. Their sizes are what "how big is Lion here" actually means.
+    // Only the named system chunks plus the entry: dynamic-import chunks (one locale each) are not what the
+    // first load costs, and listing 35 of them would bury the numbers that matter.
+    const isSystemChunk = chunk => chunk.isEntry || /^(lion-|vendor$)/.test(chunk.name ?? '');
+    const lazilyLoaded = chunks.filter(chunk => !isSystemChunk(chunk));
     const bundles = chunks
-      .filter(chunk => chunk.isEntry || Boolean(chunk.name))
+      .filter(isSystemChunk)
       .map(chunk => ({
-        name: chunk.isEntry ? 'app' : (chunk.name ?? `chunk-${chunk.fileName}`),
+        name: chunk.isEntry ? 'app' : chunk.name,
         file: chunk.fileName,
         bytes: Buffer.byteLength(chunk.code),
       }))
@@ -112,6 +116,11 @@ const buildReport = {
       bundles,
       modules: moduleCount,
       chunks: chunks.length,
+      // What stays off the critical path: every dynamic import the build kept dynamic, and its total.
+      lazy: {
+        chunks: lazilyLoaded.length,
+        bytes: lazilyLoaded.reduce((total, chunk) => total + Buffer.byteLength(chunk.code), 0),
+      },
       // Anything the build emitted that is not a chunk - the css the html plugin extracts, mostly. Named so
       // the tree can show them with their size like the bundles.
       assets: Object.values(bundle)
@@ -141,11 +150,16 @@ export default {
     // Readable chunk names, so the output folder says which is which.
     chunkFileNames: '[name]-[hash].js',
     manualChunks(id) {
+      // Locale files are reached through `import()` (form-core's loader picks one at runtime). Giving them a
+      // chunk name would move every locale into that chunk - 35 of them here - and defeat the lazy load: a
+      // static number would then be honest about bytes and wrong about what the browser ever fetches.
+      if (id.includes('/translations/')) return undefined;
       // Per system, not one "lion" blob: @lion/ui is a monorepo of subsystems (packages/ui/components/<x>),
       // and a single number hides which of them costs what. A workspace package is reached through the
-      // repo's own packages/ folder, not node_modules, so both spellings are checked.
-      if (id.includes('/packages/ui/') || id.includes('/node_modules/@lion/'))
-        return lionSystemFor(id);
+      // repo's own packages/ folder, not node_modules; a *dependency* reached through that folder's own
+      // node_modules (packages/ui/node_modules/@bundled-es-modules/...) is third-party, not Lion.
+      if (id.includes('/node_modules/@lion/')) return lionSystemFor(id);
+      if (id.includes('/packages/ui/') && !id.includes('/node_modules/')) return lionSystemFor(id);
       if (id.includes('/node_modules/')) return 'vendor';
       return undefined;
     },

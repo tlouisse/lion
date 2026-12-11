@@ -26,7 +26,9 @@ render(
     <p id="output">Waiting for a name…</p>
 
     <h2>Overlays</h2>
-    <p class="row">
+    <!-- Not a <p>: the html parser closes it before the overlay panels' <div>s, which would take the
+         content out of the dialog element and leave OverlayController without a .contentNode. -->
+    <div class="row">
       <lion-dialog>
         <lion-button slot="invoker">Open dialog</lion-button>
         <div slot="content" class="panel">
@@ -48,7 +50,7 @@ render(
           <p>A drawer, same overlay machinery, different placement.</p>
         </div>
       </lion-drawer>
-    </p>
+    </div>
   `,
   document.querySelector('#app'),
 );
