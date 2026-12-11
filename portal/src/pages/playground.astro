@@ -206,9 +206,24 @@ const scopedHydrateDeclarativeRegistries = readFileSync(
             <span class="part-trigger"><span class="material-symbols-outlined" aria-hidden="true">terminal</span><span class="part-label">output</span></span>
           </h2>
           <div slot="content" class="part-body" data-part-body="output">
+            <div class="output-views" role="tablist" aria-label="Output views">
+              <button type="button" role="tab" data-output-view="log" aria-selected="true" aria-controls="node-panes">output</button>
+              <button type="button" role="tab" data-output-view="shell" aria-selected="false" aria-controls="shell">shell</button>
+            </div>
             <div id="node-panes">
               <pre id="output" class="terminal" aria-label="Program output"></pre>
               <ul id="files" aria-label="Files the run wrote"></ul>
+            </div>
+            <!-- The shell works on the same file map the editor shows (see the script): there is no VM behind it,
+                 so the honest commands are the ones that read and write files, plus `run <file>` to hand a file to
+                 the node runner. A prompt under the log, not a full terminal emulator - no cursor addressing, no
+                 scrollback rewriting, nothing that pretends to be a tty. -->
+            <div id="shell" class="shell" hidden>
+              <pre id="shell-log" class="shell-log" aria-live="polite" aria-label="Shell history"></pre>
+              <form id="shell-form" class="shell-line">
+                <label class="shell-prompt" for="shell-input">$</label>
+                <input id="shell-input" class="shell-input" type="text" autocomplete="off" spellcheck="false" aria-label="Shell command" />
+              </form>
             </div>
             <!-- One disclosure on its own, with nothing to coordinate, is what a native `<details>` is for; the accordion is
                  the set of four parts above. (Not a question of theming: lion-accordion's invokers and content are this
@@ -2525,6 +2540,203 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
 
       modes.client.status = 'Served by the worker; the preview renders client/index.html.';
 
+      // --- The shell ---------------------------------------------------------------------------------
+      // A second view of the output part: a prompt over the project's own file map. There is no VM and no
+      // process here, so the command set is the honest one - read and write the files every mode already
+      // carries - plus `run <file>`, which hands a file to the node runner. Files are read from
+      // `project.files` (where the editor writes) and folded back into `modes[mode].files` before a write,
+      // so a shell command can never resurrect an older copy of a file someone has typed into.
+      let outputView = 'log';
+      const outputViews = document.querySelector('.output-views');
+      const shellPanel = document.querySelector('#shell');
+      const shellLogEl = document.querySelector('#shell-log');
+      const shellForm = document.querySelector('#shell-form');
+      const shellInput = document.querySelector('#shell-input');
+
+      const syncOutputViews = () => {
+        const config = modes[mode];
+        nodePanes.hidden = outputView !== 'log' || !config?.run;
+        shellPanel.hidden = outputView !== 'shell';
+        for (const tab of outputViews.querySelectorAll('[role="tab"]')) {
+          tab.setAttribute('aria-selected', String(tab.dataset.outputView === outputView));
+        }
+      };
+      outputViews.addEventListener('click', event => {
+        const tab = event.target.closest('[role="tab"]');
+        if (!tab) return;
+        outputView = tab.dataset.outputView;
+        syncOutputViews();
+        if (outputView === 'shell') shellInput.focus();
+      });
+
+      const shellPrint = text => {
+        shellLogEl.textContent += text.endsWith('\n') ? text : `${text}\n`;
+        shellLogEl.scrollTop = shellLogEl.scrollHeight;
+      };
+      const shellFiles = () => {
+        const config = modes[mode];
+        if (!config || config.files === undefined) return null;
+        const live = Object.fromEntries(
+          (project.files || [])
+            .filter(file => visibleNames.includes(file.name))
+            .map(file => [file.name, file.content]),
+        );
+        config.files = { ...config.files, ...live };
+        return config.files;
+      };
+      const shellBody = value =>
+        typeof value === 'string' ? value : value && typeof value.content === 'string' ? value.content : '';
+      const shellSourceNames = files => Object.keys(files).filter(name => typeof files[name] === 'string');
+
+      const shellLs = (files, dir) => {
+        const prefix = dir && dir !== '.' ? `${dir.replace(/\/+$/, '')}/` : '';
+        const seen = new Set();
+        const rows = [];
+        for (const name of shellSourceNames(files)) {
+          if (!name.startsWith(prefix)) continue;
+          const rest = name.slice(prefix.length);
+          const slash = rest.indexOf('/');
+          const label = slash === -1 ? rest : `${rest.slice(0, slash)}/`;
+          if (seen.has(label)) continue;
+          seen.add(label);
+          rows.push(label);
+        }
+        return rows.length ? rows.sort().join('\n') : `ls: nothing under ${dir || '.'}`;
+      };
+      const shellTree = files => {
+        const lines = [];
+        const walk = (names, depth) => {
+          const seen = new Set();
+          for (const name of names.sort()) {
+            const slash = name.indexOf('/');
+            const head = slash === -1 ? name : name.slice(0, slash);
+            if (seen.has(head)) continue;
+            seen.add(head);
+            if (slash === -1) {
+              lines.push(`${'  '.repeat(depth)}${head}`);
+            } else {
+              lines.push(`${'  '.repeat(depth)}${head}/`);
+              walk(names.filter(n => n.startsWith(`${head}/`)).map(n => n.slice(head.length + 1)), depth + 1);
+            }
+          }
+        };
+        walk(shellSourceNames(files), 0);
+        return lines.join('\n');
+      };
+
+      let shellHistory = [];
+      let shellHistoryIndex = 0;
+      shellInput.addEventListener('keydown', event => {
+        if (event.key === 'ArrowUp' && shellHistoryIndex > 0) {
+          event.preventDefault();
+          shellHistoryIndex -= 1;
+          shellInput.value = shellHistory[shellHistoryIndex] ?? '';
+        } else if (event.key === 'ArrowDown' && shellHistoryIndex < shellHistory.length) {
+          event.preventDefault();
+          shellHistoryIndex += 1;
+          shellInput.value = shellHistory[shellHistoryIndex] ?? '';
+        }
+      });
+      shellPanel.addEventListener('click', event => {
+        if (event.target === shellPanel || event.target === shellLogEl) shellInput.focus();
+      });
+
+      shellForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const line = shellInput.value.trim();
+        shellInput.value = '';
+        if (!line) return;
+        shellHistory = [...shellHistory, line];
+        shellHistoryIndex = shellHistory.length;
+        shellPrint(`$ ${line}`);
+
+        const files = shellFiles();
+        if (!files) {
+          shellPrint('no project loaded.');
+          return;
+        }
+
+        const redirect = line.match(/^echo\s+(.*?)\s*(>>?)\s*(\S+)$/);
+        const [command, ...rest] = redirect ? ['echo'] : line.split(/\s+/);
+        const argument = rest.join(' ').trim();
+        const path = argument.replace(/^\.\//, '');
+
+        if (command === 'help') {
+          shellPrint(
+            [
+              'ls [dir]               list files',
+              'tree                   the project as a tree',
+              'cat <file>             print a file',
+              'echo <text> > <file>   write a file (>> appends)',
+              'rm <file>              delete a file',
+              'run <file>             run a file in the node runner',
+              'clear                  clear this pane',
+            ].join('\n'),
+          );
+        } else if (command === 'ls') {
+          shellPrint(shellLs(files, path));
+        } else if (command === 'tree') {
+          shellPrint(shellTree(files) || 'tree: empty project');
+        } else if (command === 'cat') {
+          if (!path) shellPrint('cat: which file?');
+          else if (files[path] === undefined) shellPrint(`cat: no such file: ${path}`);
+          else shellPrint(shellBody(files[path]) || '(empty file)');
+        } else if (command === 'rm') {
+          if (files[path] === undefined) {
+            shellPrint(`rm: no such file: ${path}`);
+          } else {
+            delete files[path];
+            const config = modes[mode];
+            config.open = (config.open || []).filter(name => name !== path);
+            if (config.active === path) config.active = config.open[0] ?? Object.keys(files).find(n => typeof files[n] === 'string');
+            shellPrint(`removed ${path}`);
+            await applyMode(mode);
+          }
+        } else if (command === 'echo') {
+          if (!redirect) {
+            shellPrint(argument);
+          } else {
+            const [, text, operator, targetRaw] = redirect;
+            const target = targetRaw.replace(/^\.\//, '');
+            const previous = operator === '>>' ? shellBody(files[target]) : '';
+            const value = `${previous}${text.replace(/^(['"])(.*)\1$/, '$2')}${previous.endsWith('\n') || !previous ? '' : '\n'}`;
+            files[target] = value.endsWith('\n') ? value : `${value}\n`;
+            const config = modes[mode];
+            config.open = [...new Set([...(config.open || []), target])];
+            config.active = target;
+            shellPrint(`${operator === '>>' ? 'appended to' : 'wrote'} ${target}`);
+            await applyMode(mode);
+          }
+        } else if (command === 'run') {
+          if (!path) {
+            shellPrint('run: which file?');
+          } else if (files[path] === undefined) {
+            shellPrint(`run: no such file: ${path}`);
+          } else {
+            // A mode built on the spot from what is in the editor right now: `applyMode` is the one path a
+            // mode switch takes, so running a file reuses the whole pipeline (content check, served files,
+            // runner) instead of a second way to start a demo that could drift from it.
+            modes.__shellRun = {
+              label: 'run',
+              hint: 'node',
+              note: `Running ${path} from the shell, against the files as they are now.`,
+              open: [path],
+              active: path,
+              run: { entry: path, status: `Running ${path}…` },
+              files,
+            };
+            outputView = 'log';
+            shellPrint(`running ${path}…`);
+            await applyMode('__shellRun');
+          }
+        } else if (command === 'clear') {
+          shellLogEl.textContent = '';
+        } else {
+          shellPrint(`${command}: unknown command. Type help.`);
+        }
+        shellInput.focus();
+      });
+
       const applyMode = async name => {
         mode = name;
         readonlyFiles.clear();
@@ -2537,7 +2749,7 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
           tab.setAttribute('aria-selected', String(tab.dataset.mode === name));
         }
         modeNote.textContent = config.note;
-        nodePanes.hidden = !config.run;
+        syncOutputViews();
         status.textContent = 'Not run yet.';
         // The state drives the dot beside the status text (see the stylesheet); the text stays the message.
         status.dataset.state = 'running';
@@ -3742,6 +3954,64 @@ console.log('recovered ~99% of the byte duplication on the wire when measured on
         font-family: var(--pg-ui);
         font-size: 13px;
         color: var(--pg-faint);
+      }
+      /* Two views of one project: what a run printed, and a shell over the file map. Plain buttons rather
+         than a tab widget with panels to coordinate - the part is already one disclosure - and the shell
+         reuses the console's typography, so switching views changes what answers, not how it looks. */
+      .playground-app .output-views {
+        display: flex;
+        gap: 4px;
+        margin: 16px 0 0;
+      }
+      .playground-app .output-views [role='tab'] {
+        padding: 4px 10px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: none;
+        color: var(--pg-muted);
+        font: 600 12px/1.3 var(--pg-ui);
+        letter-spacing: 0.02em;
+        cursor: pointer;
+      }
+      .playground-app .output-views [role='tab'][aria-selected='true'] {
+        border-color: var(--pg-line);
+        background: var(--pg-inset);
+        color: var(--pg-fg);
+      }
+      .playground-app .shell { display: flex; flex-direction: column; margin-top: 12px; }
+      .playground-app .shell-log {
+        margin: 0;
+        padding: 16px 20px;
+        min-height: 8rem;
+        max-height: 16rem;
+        overflow: auto;
+        white-space: pre-wrap;
+        background: var(--pg-inset);
+        color: var(--pg-fg-2);
+        font: 400 13px/1.5 var(--pg-mono);
+        scrollbar-width: thin;
+        scrollbar-color: var(--pg-scrollbar) transparent;
+      }
+      .playground-app .shell-log:empty::before {
+        content: 'A shell over this project. Type help.';
+        font-family: var(--pg-ui);
+        color: var(--pg-faint);
+      }
+      .playground-app .shell-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 20px 0;
+      }
+      .playground-app .shell-prompt { color: var(--pg-faint); font: 600 13px/1 var(--pg-mono); }
+      .playground-app .shell-input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        background: none;
+        color: var(--pg-fg-2);
+        font: 400 13px/1.5 var(--pg-mono);
+        outline: none;
       }
       /* The toggleable console that lives inside the preview itself, not the separate "output" part: it overlays
          the BOTTOM edge of the running demo so an error is visible without ever switching panels. Collapsed by
