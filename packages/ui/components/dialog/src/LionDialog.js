@@ -1,5 +1,9 @@
 import { html, LitElement } from 'lit';
-import { OverlayMixin, withModalDialogConfig } from '@lion/ui/overlays.js';
+// Deep imports on purpose: '@lion/ui/overlays.js' is a barrel that also re-exports OverlayController, and a
+// static reference to the barrel keeps the controller eagerly loaded even though OverlayMixin imports it
+// dynamically. Consumers may still use the barrel; this module just should not pull the controller in.
+import { OverlayMixin } from '../../overlays/src/OverlayMixin.js';
+import { withModalDialogConfig } from '../../overlays/src/configurations/withModalDialogConfig.js';
 
 /**
  * @customElement lion-dialog

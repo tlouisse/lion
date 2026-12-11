@@ -32,12 +32,18 @@ The output is split by `manualChunks` in `server/rollup.config.js` **per Lion sy
 
 Measured on this checkout (`rollup 3.30.0`, `@open-wc/building-rollup 3.0.2`):
 
-| bundle               | bytes  | what                           |
-| -------------------- | ------ | ------------------------------ |
-| `lion-f4262d9b.js`   | 85,197 | `@lion/ui` and its own imports |
-| `vendor-ee858ee5.js` | 18,733 | `lit`, `lit-html`, `@lit/*`, … |
-| `0ab023df.js` (app)  | 457    | `client/app.js`                |
-| `ef060af6.css`       | 210    | the stylesheet, extracted      |
+| bundle               |  bytes | what                                                                 |
+| -------------------- | -----: | -------------------------------------------------------------------- |
+| `vendor-*.js`        | 60,890 | `lit`, `lit-html`, `@popperjs`, `@bundled-es-modules/message-format` |
+| `lion-forms-*.js`    | 38,610 | form-core, input, button                                             |
+| `lion-overlays-*.js` | 32,710 | the mixin, the manager and the configurations - not the controller   |
+| `lion-localize-*.js` |  9,715 | the localize system                                                  |
+| `lion-core-*.js`     |  8,111 | base classes and helpers                                             |
+| app chunk            |  5,486 | `client/app.js` plus the definition shims                            |
+| `*.css`              |    349 | the stylesheet, extracted                                            |
+
+Eager total 155,522 B. 36 chunks / 22,987 B stay lazy: the overlay controller (19,248 B, fetched on the
+first open - a dialog nobody opens never loads it) and 35 locale files (3,739 B, one per locale).
 
 Nothing that is not imported is in there: `lion-select` has no import, so no chunk carries it.
 

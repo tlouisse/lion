@@ -68,7 +68,9 @@ const lionSystemFor = id => {
         return system;
     }
   }
-  return 'lion-components';
+  // Anything not in a system keeps rollup's own chunking: naming a catch-all here would pull every
+  // dynamically imported module that matches nothing (the overlay controller, for one) into it.
+  return undefined;
 };
 
 let moduleCount = 0;
@@ -154,6 +156,9 @@ export default {
       // chunk name would move every locale into that chunk - 35 of them here - and defeat the lazy load: a
       // static number would then be honest about bytes and wrong about what the browser ever fetches.
       if (id.includes('/translations/')) return undefined;
+      // The mixin imports the controller dynamically; a chunk name here would drag it back into the eager
+      // overlays chunk and defeat exactly that (see OverlayMixin's `loadOverlayController`).
+      if (id.endsWith('/overlays/src/OverlayController.js')) return undefined;
       // Per system, not one "lion" blob: @lion/ui is a monorepo of subsystems (packages/ui/components/<x>),
       // and a single number hides which of them costs what. A workspace package is reached through the
       // repo's own packages/ folder, not node_modules; a *dependency* reached through that folder's own

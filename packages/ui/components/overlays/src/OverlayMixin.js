@@ -1,5 +1,17 @@
 import { dedupeMixin } from '@open-wc/dedupe-mixin';
-import { OverlayController } from './OverlayController.js';
+
+// The controller is loaded on first use, not on import. A dialog that is never opened never pays for it -
+// nor for the local-overlay helpers and configurations it pulls in (`_overlayCtrl` does not exist until the
+// first open). Everything below that touches the controller guards on `this._overlayCtrl` already.
+/** @type {typeof import('./OverlayController.js').OverlayController | undefined} */
+let OverlayControllerClass;
+
+async function loadOverlayController() {
+  if (!OverlayControllerClass) {
+    ({ OverlayController: OverlayControllerClass } = await import('./OverlayController.js'));
+  }
+  return OverlayControllerClass;
+}
 
 /**
  * @typedef {<T>(ingOverlayHost:T) => void} PostProcessor
@@ -37,6 +49,16 @@ export const OverlayMixinImplementation = superclass => {
     }
 
     #hasSetup = false;
+
+    /** @type {Promise<void> | undefined} */
+    #setupPromise;
+
+    // Set when the invoker is used before the controller exists (the invoker listeners are installed by the
+    // controller setup itself, so a closed overlay needs one bootstrap listener to get there).
+    #openRequested = false;
+
+    /** @type {(() => void) | undefined} */
+    #bootstrapOpen;
 
     constructor() {
       super();
@@ -105,6 +127,10 @@ export const OverlayMixinImplementation = superclass => {
     // eslint-disable-next-line
     _defineOverlay({ contentNode, invokerNode, referenceNode, backdropNode, contentWrapperNode }) {
       const overlayConfig = this._defineOverlayConfig() || {};
+      const OverlayController =
+        /** @type {typeof import('./OverlayController.js').OverlayController} */ (
+          OverlayControllerClass
+        );
       return new OverlayController({
         contentNode,
         invokerNode,
@@ -144,6 +170,9 @@ export const OverlayMixinImplementation = superclass => {
     updated(changedProperties) {
       super.updated(changedProperties);
 
+      if (changedProperties.has('opened') && this.opened && !this.#hasSetup) {
+        this._setupOverlayCtrl();
+      }
       if (changedProperties.has('opened') && this._overlayCtrl && !this.__blockSyncToOverlayCtrl) {
         this.__syncToOverlayController();
       }
@@ -195,8 +224,20 @@ export const OverlayMixinImplementation = superclass => {
       this.updateComplete.then(() => {
         if (!this.isConnected) return;
         if (this.#hasSetup) return;
-        this._setupOverlayCtrl();
-        this.#hasSetup = true;
+        // Closed overlays stay cheap: the controller loads on the first open, not on connect. The invoker
+        // listeners live in that setup, so until then one bootstrap click is what starts it.
+        if (this.opened) {
+          this._setupOverlayCtrl();
+          return;
+        }
+        const invoker = this._overlayInvokerNode;
+        if (invoker) {
+          this.#bootstrapOpen = () => {
+            this.#openRequested = true;
+            this._setupOverlayCtrl();
+          };
+          invoker.addEventListener('click', this.#bootstrapOpen);
+        }
       });
     }
 
@@ -311,8 +352,21 @@ export const OverlayMixinImplementation = superclass => {
     }
 
     /** @protected */
-    _setupOverlayCtrl() {
-      if (this.#hasSetup) return;
+    async _setupOverlayCtrl() {
+      if (this.#hasSetup) return this.#setupPromise;
+      this.#setupPromise ??= this.#createOverlayCtrl();
+      try {
+        await this.#setupPromise;
+      } finally {
+        this.#setupPromise = undefined;
+      }
+      return undefined;
+    }
+
+    /** @private */
+    async #createOverlayCtrl() {
+      await loadOverlayController();
+      if (!this.isConnected) return;
 
       const invokerNode = this._overlayInvokerNode;
 
@@ -336,6 +390,16 @@ export const OverlayMixinImplementation = superclass => {
       this.__syncToOverlayController();
       this.__setupSyncFromOverlayController();
       this._setupOpenCloseListeners();
+      this.#hasSetup = true;
+
+      if (this.#bootstrapOpen) {
+        this._overlayInvokerNode?.removeEventListener('click', this.#bootstrapOpen);
+        this.#bootstrapOpen = undefined;
+      }
+      if (this.#openRequested) {
+        this.#openRequested = false;
+        this.opened = true;
+      }
     }
 
     /** @protected */

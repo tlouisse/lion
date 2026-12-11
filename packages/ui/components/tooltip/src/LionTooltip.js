@@ -1,5 +1,8 @@
 import { css, LitElement } from 'lit';
-import { ArrowMixin, OverlayMixin, withTooltipConfig } from '@lion/ui/overlays.js';
+// Deep imports, see LionDialog's comment: the barrel also re-exports the controller.
+import { ArrowMixin } from '../../overlays/src/ArrowMixin.js';
+import { OverlayMixin } from '../../overlays/src/OverlayMixin.js';
+import { withTooltipConfig } from '../../overlays/src/configurations/withTooltipConfig.js';
 
 /**
  * @typedef {import('@lion/ui/types/overlays.js').OverlayConfig} OverlayConfig
