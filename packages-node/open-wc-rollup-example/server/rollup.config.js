@@ -2,10 +2,15 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { VERSION as rollupVersion } from 'rollup';
 import { createSpaConfig } from '@open-wc/building-rollup';
+import { litSsr } from './rollup-plugin-lit-ssr.js';
 
 // This file is the build, and it is a server file: rollup and the open-wc preset run in Node, reading
 // client/ and writing client/dist/. The browser never sees any of it.
 const input = './client/index.html';
+
+// `OUT_DIR` lets a measurement build a second copy (SSR off / on) next to the normal one; `LIT_SSR=1`
+// appends the prerender plugin, which turns the same template into the first paint.
+const outputDir = process.env.OUT_DIR ?? 'client/dist';
 
 // createSpaConfig is the open-wc preset for an app with an index.html entry: it reads the <script
 // type="module"> tags out of the html (@web/rollup-plugin-html), resolves bare imports from node_modules
@@ -14,7 +19,7 @@ const input = './client/index.html';
 // plugin list is kept below and only extended - never replaced.
 const preset = createSpaConfig({
   input,
-  outputDir: 'client/dist',
+  outputDir,
   injectServiceWorker: false,
   developmentMode: false,
 });
@@ -169,5 +174,5 @@ export default {
       return undefined;
     },
   },
-  plugins: [...preset.plugins, buildReport],
+  plugins: [...preset.plugins, buildReport, ...(process.env.LIT_SSR === '1' ? [litSsr()] : [])],
 };

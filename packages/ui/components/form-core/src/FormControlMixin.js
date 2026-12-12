@@ -850,7 +850,9 @@ const FormControlMixinImplementation = /** @type {FormControlMixin} */ (supercla
      * @return {HTMLElement | undefined}
      */
     __getDirectSlotChild(slotName) {
-      return /** @type {HTMLElement[]} */ (Array.from(this.children)).find(
+      // `children` is undefined while the element is being constructed on the server (SSR creates the
+      // instance before it has children), so a render there must not throw.
+      return /** @type {HTMLElement[]} */ (Array.from(this.children ?? [])).find(
         el => el.slot === slotName,
       );
     }

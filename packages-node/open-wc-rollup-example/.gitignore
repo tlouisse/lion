@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .npm-cache/
+
+# de SSR-variant van dezelfde build (npm run build:ssr)
+client/dist-ssr/

@@ -32,17 +32,17 @@ The output is split by `manualChunks` in `server/rollup.config.js` **per Lion sy
 
 Measured on this checkout (`rollup 3.30.0`, `@open-wc/building-rollup 3.0.2`):
 
-| bundle               |  bytes | what                                                                 |
-| -------------------- | -----: | -------------------------------------------------------------------- |
-| `vendor-*.js`        | 60,890 | `lit`, `lit-html`, `@popperjs`, `@bundled-es-modules/message-format` |
-| `lion-forms-*.js`    | 38,610 | form-core, input, button                                             |
-| `lion-overlays-*.js` | 32,710 | the mixin, the manager and the configurations - not the controller   |
-| `lion-localize-*.js` |  9,715 | the localize system                                                  |
-| `lion-core-*.js`     |  8,111 | base classes and helpers                                             |
-| app chunk            |  5,486 | `client/app.js` plus the definition shims                            |
-| `*.css`              |    349 | the stylesheet, extracted                                            |
+| bundle               |  bytes | what                                                                                         |
+| -------------------- | -----: | -------------------------------------------------------------------------------------------- | -------------- |
+| `vendor-*.js`        | 66,568 | `lit`, `lit-html`, `@popperjs`, `@bundled-es-modules/message-format`, `@lit-labs/ssr-client` |
+| `lion-forms-*.js`    | 38,614 | form-core, input, button                                                                     |
+| `lion-overlays-*.js` | 32,710 | the mixin, the manager and the configurations - not the controller                           |
+| `lion-localize-*.js` |  9,715 | the localize system                                                                          |
+| `lion-core-*.js`     |  8,111 | base classes and helpers                                                                     |
+| app chunk            |  5,447 | `client/app.js` plus the definition shims                                                    |
+| `*.css`              |    349 | the stylesheet, extracted                                                                    | eet, extracted |
 
-Eager total 155,522 B. 36 chunks / 22,987 B stay lazy: the overlay controller (19,248 B, fetched on the
+Eager total 161,165 B (the hydration half of `@lit-labs/ssr-client` is 5.6 kB of it). 36 chunks / 22,987 B stay lazy: the overlay controller (19,248 B, fetched on the
 first open - a dialog nobody opens never loads it) and 35 locale files (3,739 B, one per locale).
 
 Nothing that is not imported is in there: `lion-select` has no import, so no chunk carries it.
@@ -82,3 +82,38 @@ server/build.js         # runs that config (three lines)
 server/serve.js   # serves dist/
 client/dist/       # the build output the browser loads
 ```
+
+## SSR: `lit-ssr` as a rollup plugin
+
+`npm run build:ssr` renders the app on the server and writes the result into the built `index.html` as
+declarative shadow DOM; `npm run start:ssr` serves that build on port 4322 next to the normal one (4321).
+
+There is no first-party `lit-ssr` rollup plugin, and there does not need to be one: SSR is a `render()`
+call, so `server/rollup-plugin-lit-ssr.js` is a `writeBundle` hook that shells out to
+`server/prerender.js`. It runs in a child process on purpose - the SSR DOM shim installs globals that must
+not leak into rollup's process, and it has to be installed before any component module is evaluated.
+
+Both entries render `client/app-template.js`; `client/app.js` hydrates when the container already has
+markup (`hydrate()` from `@lit-labs/ssr-client`) and renders when it does not.
+
+Measured (Chromium, 4x CPU throttle, 150 ms latency, 1.6 Mbit/s), content-of-`#app` present at:
+
+| build               | content at |      DCL |     load |     html |
+| ------------------- | ---------: | -------: | -------: | -------: |
+| `npm run build`     |   1,412 ms | 1,504 ms | 1,509 ms |  1,248 B |
+| `npm run build:ssr` | **220 ms** | 1,254 ms | 1,259 ms | 23,165 B |
+
+The ssr page also has its content with JavaScript disabled (the text and the shadow roots are in the
+HTML); the client build cannot.
+
+What the server render needed beyond `@lit-labs/ssr`, all of it in `server/prerender.js`:
+
+- `globalThis.Node` - the shim installs `document` but not the `Node` constructor, and form-core reads
+  `Node.DOCUMENT_POSITION_*` while its module evaluates;
+- `globalThis.window` - `@open-wc/scoped-elements` reads `window.scopedElementsVersions` at module scope;
+- listener `this` - the shim calls listeners as `listener(event)`, the DOM uses the current target, and
+  Lion dispatches form events during construction;
+- `Element.prototype.children` - a browser element always has the list, the shim element only after
+  children are appended.
+
+`FormControlMixin.__getDirectSlotChild` was the one Lion-side fix (`this.children ?? []`).

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "node server/build.js",
-    "start": "node server/serve.js"
+    "build:ssr": "OUT_DIR=client/dist-ssr LIT_SSR=1 node server/build.js",
+    "start": "node server/serve.js",
+    "start:ssr": "DIST=client/dist-ssr PORT=4322 node server/serve.js"
   },
   "devDependencies": {
     "@open-wc/building-rollup": "^3.0.2"

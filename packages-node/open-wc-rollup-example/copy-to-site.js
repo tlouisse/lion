@@ -21,3 +21,10 @@ if (!existsSync(site)) {
 
 cpSync(dist, join(site, 'open-wc-rollup'), { recursive: true });
 console.log('open-wc-rollup: copied client/dist/ -> _site/open-wc-rollup/');
+
+// The SSR build lives next to it (`npm run build:ssr`), so the two can be compared on the same host.
+const distSsr = join(import.meta.dirname, 'client', 'dist-ssr');
+if (existsSync(distSsr)) {
+  cpSync(distSsr, join(site, 'open-wc-rollup-ssr'), { recursive: true });
+  console.log('open-wc-rollup: copied client/dist-ssr/ -> _site/open-wc-rollup-ssr/');
+}
