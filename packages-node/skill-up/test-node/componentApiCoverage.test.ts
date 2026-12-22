@@ -28,6 +28,7 @@ const KNOWN_GAPS: Record<string, string[]> = {
   icon: ['removeIconResolver', 'resolveIcon', 'resolveIconForId'],
   'input-file': ['checkFileSize', 'getExtension', 'isExtensionAllowed', 'isFileTypeAllowed'],
   'input-tel': ['isLoaded', 'loadLibPhoneNumber'],
+  menu: ['styles'],
 };
 
 type ComponentApi = { text: string; own: Set<string> };

@@ -12,8 +12,53 @@
 
 | Class | Member | Type | Description |
 | --- | --- | --- | --- |
-| `LionMenu` | `_activateOnTypedChars` | boolean |  |
+| `LionMenu` | `#hasSetup` | boolean |  |
+| `LionMenu` | `#identifyNewItemsAndInitListItems` |  |  |
+| `LionMenu` | `_activateOnCharTimeout` | number | The pending char sequence that will set active list item |
+| `LionMenu` | `_childrenRoles` | InteractiveListItemRole[] | The roles to look for when children are registered to listItems |
+| `LionMenu` | `_contentNode` |  |  |
+| `LionMenu` | `_defineOverlay` |  |  |
 | `LionMenu` | `_defineOverlayConfig` |  |  |
-| `LionMenu` | `_listRole` | string |  |
+| `LionMenu` | `_getFocusableInvokerEl` |  | Returns the element that can actually receive focus inside the passed invoker (wrapper) element: the element itself when it is focusable, otherwise the first focusable descendant. Custom invokers without a focusable light DOM descendant remain click targets themselves. |
+| `LionMenu` | `_getInvokerNode` |  |  |
+| `LionMenu` | `_getNextEnabledOption` |  |  |
+| `LionMenu` | `_getPreviousEnabledOption` |  |  |
+| `LionMenu` | `_getSubInteractiveList` |  | Gets the child InteractiveList, based on item |
+| `LionMenu` | `_hasSmartChildren` | boolean | When children are 'smart' (like LionOption), checked and active states will be set to them and they are responsible for setting [aria-selected]. When false, `get listItems()` needs to be configured to point to the list items. |
+| `LionMenu` | `_initListItems` |  | When _listItemsSlot receives new items, they are initialized via this method |
+| `LionMenu` | `_interactiveChildrenRoles` |  |  |
+| `LionMenu` | `_invokerNode` |  |  |
+| `LionMenu` | `_isPermanentlyDisconnected` |  | When we're moving around in dom, disconnectedCallback gets called. Before we decide to teardown, let's wait to see if we were not just moving nodes around. |
+| `LionMenu` | `_listItemsSlot` | HTMLSlotElement | Place in the template that contains children with ._childrenRoles |
+| `LionMenu` | `_listNode` | HTMLElement | This is the (usually focusable, unless combobox) element that will contain [aria-activedescendant] Depending on the children, role will be "listbox menu menubar tree toolbar" |
+| `LionMenu` | `_listRole` | 'menu'|'menubar'|'listbox'|'tree'|'toolbar' | The role that will be put on _listNode |
+| `LionMenu` | `_matchCharsAgainstItem` |  |  |
+| `LionMenu` | `_onListClick` |  |  |
+| `LionMenu` | `_onListFocusIn` |  |  |
+| `LionMenu` | `_onListKeyDown` |  | Handles various keyboard controls |
 | `LionMenu` | `_onListKeyUp` |  |  |
+| `LionMenu` | `_onOverlayShow` |  |  |
+| `LionMenu` | `_onPopState` |  |  |
+| `LionMenu` | `_overlayBackdropNode` |  |  |
+| `LionMenu` | `_overlayContentNode` |  | make sure OverlayMixin gets the contentNode defined by DisclosureMixin |
+| `LionMenu` | `_overlayContentWrapperNode` |  |  |
+| `LionMenu` | `_overlayInvokerNode` |  | make sure OverlayMixin gets the invokerNode defined by DisclosureMixin |
+| `LionMenu` | `_overlayReferenceNode` |  |  |
+| `LionMenu` | `_scrollTargetNode` |  |  |
+| `LionMenu` | `_setOpenedWithoutPropertyEffects` |  | When the opened state is changed by an Application Developer,cthe OverlayController is requested to show/hide. It might happen that this request is not honoured (intercepted in before-hide for instance), so that we need to sync the controller state to this webcomponent again, preventing eternal loops. |
+| `LionMenu` | `_setupList` |  |  |
+| `LionMenu` | `_setupOpenCloseListeners` |  |  |
+| `LionMenu` | `_setupOverlayCtrl` |  |  |
 | `LionMenu` | `_shouldSetupOverlay` | boolean |  |
+| `LionMenu` | `_subListMap` | Map<HTMLElement|LionItem,InteractiveList> |  |
+| `LionMenu` | `_syncCurrentPageWithLocationHref` |  |  |
+| `LionMenu` | `_teardownOpenCloseListeners` |  |  |
+| `LionMenu` | `_teardownOverlayCtrl` |  |  |
+| `LionMenu` | `__getNextOption` |  |  |
+| `LionMenu` | `__listItems` | HTMLElement[] |  |
+| `LionMenu` | `__onKeydownActivateTypedChars` |  |  |
+| `LionMenu` | `__preventScrollingWithArrowKeys` |  |  |
+| `LionMenu` | `__setupSyncFromOverlayController` |  |  |
+| `LionMenu` | `__syncToOverlayController` |  |  |
+| `LionMenu` | `__teardownSyncFromOverlayController` |  |  |
+| `LionMenu` | `__typedChars` | string[] |  |

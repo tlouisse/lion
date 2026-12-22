@@ -191,17 +191,29 @@ export const mainAndIconButton = () => html`
 
 #### Fields
 
-| Name     | Privacy | Type                          | Default    | Description                                                                                                                                                   | Inherited From |
-| -------- | ------- | ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `active` | public  | `boolean`                     | `false`    |                                                                                                                                                               |                |
-| `type`   | public  | `'button'\|'submit'\|'reset'` | `'button'` | The type of the button. Drives native form behaviour: \`submit\` submits the form it belongs&#xA;to, \`reset\` resets it, \`button\` does nothing on its own. |                |
+| Name       | Privacy | Type      | Default    | Description | Inherited From            |
+| ---------- | ------- | --------- | ---------- | ----------- | ------------------------- |
+| `active`   | public  | `boolean` | `false`    |             |                           |
+| `disabled` | public  | `boolean` | `false`    |             | DisabledMixin             |
+| `tabIndex` | public  | `number`  |            |             | DisabledWithTabIndexMixin |
+| `type`     | public  | `string`  | `'button'` |             |                           |
+
+#### Methods
+
+| Name                         | Privacy | Description | Parameters | Return | Inherited From |
+| ---------------------------- | ------- | ----------- | ---------- | ------ | -------------- |
+| `click`                      | public  |             |            |        | DisabledMixin  |
+| `makeRequestToBeDisabled`    | public  |             |            |        | DisabledMixin  |
+| `retractRequestToBeDisabled` | public  |             |            |        | DisabledMixin  |
 
 #### Attributes
 
-| Name     | Field  | Inherited From |
-| -------- | ------ | -------------- |
-| `active` | active |                |
-| `type`   | type   |                |
+| Name       | Field    | Inherited From            |
+| ---------- | -------- | ------------------------- |
+| `active`   | active   |                           |
+| `type`     | type     |                           |
+| `tabindex` | tabIndex | DisabledWithTabIndexMixin |
+| `disabled` | disabled | DisabledMixin             |
 
 <hr/>
 
@@ -209,17 +221,29 @@ export const mainAndIconButton = () => html`
 
 #### Fields
 
-| Name     | Privacy | Type                          | Default   | Description                                                                                                                                                   | Inherited From |
-| -------- | ------- | ----------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `active` | public  | `boolean`                     | `false`   |                                                                                                                                                               | LionButton     |
-| `type`   | public  | `'button'\|'submit'\|'reset'` | `'reset'` | The type of the button. Drives native form behaviour: \`submit\` submits the form it belongs&#xA;to, \`reset\` resets it, \`button\` does nothing on its own. | LionButton     |
+| Name       | Privacy | Type      | Default   | Description | Inherited From |
+| ---------- | ------- | --------- | --------- | ----------- | -------------- |
+| `active`   | public  | `boolean` | `false`   |             | LionButton     |
+| `disabled` | public  | `boolean` | `false`   |             | LionButton     |
+| `tabIndex` | public  | `number`  |           |             | LionButton     |
+| `type`     | public  | `string`  | `'reset'` |             | LionButton     |
+
+#### Methods
+
+| Name                         | Privacy | Description | Parameters | Return | Inherited From |
+| ---------------------------- | ------- | ----------- | ---------- | ------ | -------------- |
+| `click`                      | public  |             |            |        | LionButton     |
+| `makeRequestToBeDisabled`    | public  |             |            |        | LionButton     |
+| `retractRequestToBeDisabled` | public  |             |            |        | LionButton     |
 
 #### Attributes
 
-| Name     | Field  | Inherited From |
-| -------- | ------ | -------------- |
-| `active` | active | LionButton     |
-| `type`   | type   | LionButton     |
+| Name       | Field    | Inherited From |
+| ---------- | -------- | -------------- |
+| `tabindex` | tabIndex | LionButton     |
+| `disabled` | disabled | LionButton     |
+| `active`   | active   | LionButton     |
+| `type`     | type     | LionButton     |
 
 <hr/>
 
@@ -227,16 +251,28 @@ export const mainAndIconButton = () => html`
 
 #### Fields
 
-| Name     | Privacy | Type                          | Default    | Description                                                                                                                                                   | Inherited From |
-| -------- | ------- | ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `active` | public  | `boolean`                     | `false`    |                                                                                                                                                               | LionButton     |
-| `type`   | public  | `'button'\|'submit'\|'reset'` | `'submit'` | The type of the button. Drives native form behaviour: \`submit\` submits the form it belongs&#xA;to, \`reset\` resets it, \`button\` does nothing on its own. | LionButton     |
+| Name       | Privacy | Type      | Default    | Description | Inherited From |
+| ---------- | ------- | --------- | ---------- | ----------- | -------------- |
+| `active`   | public  | `boolean` | `false`    |             | LionButton     |
+| `disabled` | public  | `boolean` | `false`    |             | LionButton     |
+| `tabIndex` | public  | `number`  |            |             | LionButton     |
+| `type`     | public  | `string`  | `'submit'` |             | LionButton     |
+
+#### Methods
+
+| Name                         | Privacy | Description | Parameters | Return | Inherited From |
+| ---------------------------- | ------- | ----------- | ---------- | ------ | -------------- |
+| `click`                      | public  |             |            |        | LionButton     |
+| `makeRequestToBeDisabled`    | public  |             |            |        | LionButton     |
+| `retractRequestToBeDisabled` | public  |             |            |        | LionButton     |
 
 #### Attributes
 
-| Name     | Field  | Inherited From |
-| -------- | ------ | -------------- |
-| `active` | active | LionButton     |
-| `type`   | type   | LionButton     |
+| Name       | Field    | Inherited From |
+| ---------- | -------- | -------------- |
+| `tabindex` | tabIndex | LionButton     |
+| `disabled` | disabled | LionButton     |
+| `active`   | active   | LionButton     |
+| `type`     | type     | LionButton     |
 
 <hr/>

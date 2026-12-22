@@ -286,6 +286,14 @@ Configuration passed to `config` property:
 | `is-alert-dialog` | isAlertDialog |                |
 | `opened`          | opened        | OverlayMixin   |
 
+#### Slots
+
+| Name       | Description                          |
+| ---------- | ------------------------------------ |
+| `backdrop` | The backdrop element for the overlay |
+| `content`  | The content element for the overlay  |
+| `invoker`  | The invoker element for the overlay  |
+
 <hr/>
 
 ##### Shape of `config`

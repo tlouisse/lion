@@ -13,10 +13,14 @@
 | Class | Member | Type | Description |
 | --- | --- | --- | --- |
 | `LionTooltip` | `#hasSetup` | boolean |  |
+| `LionTooltip` | `_arrowNode` |  |  |
+| `LionTooltip` | `_arrowNodeTemplate` |  |  |
+| `LionTooltip` | `_arrowTemplate` |  |  |
 | `LionTooltip` | `_defineOverlay` |  |  |
-| `LionTooltip` | `_defineOverlayConfig` |  |  |
+| `LionTooltip` | `_defineOverlayConfig` |  | Overrides arrow and keepTogether modifier to be enabled, and adds onCreate and onUpdate hooks to sync from popper state |
 | `LionTooltip` | `_getFocusableInvokerEl` |  | Returns the element that can actually receive focus inside the passed invoker (wrapper) element: the element itself when it is focusable, otherwise the first focusable descendant. Custom invokers without a focusable light DOM descendant remain click targets themselves. |
 | `LionTooltip` | `_getInvokerNode` |  |  |
+| `LionTooltip` | `_getPopperArrowConfig` |  |  |
 | `LionTooltip` | `_isPermanentlyDisconnected` |  | When we're moving around in dom, disconnectedCallback gets called. Before we decide to teardown, let's wait to see if we were not just moving nodes around. |
 | `LionTooltip` | `_overlayBackdropNode` |  |  |
 | `LionTooltip` | `_overlayContentNode` |  |  |
@@ -28,6 +32,8 @@
 | `LionTooltip` | `_setupOverlayCtrl` |  |  |
 | `LionTooltip` | `_teardownOpenCloseListeners` |  |  |
 | `LionTooltip` | `_teardownOverlayCtrl` |  |  |
+| `LionTooltip` | `__setupRepositionCompletePromise` |  |  |
 | `LionTooltip` | `__setupSyncFromOverlayController` |  |  |
+| `LionTooltip` | `__syncFromPopperState` |  |  |
 | `LionTooltip` | `__syncToOverlayController` |  |  |
 | `LionTooltip` | `__teardownSyncFromOverlayController` |  |  |

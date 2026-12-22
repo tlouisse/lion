@@ -613,6 +613,9 @@
     "use-case/input-range--disabled": [
       "docs/components/input-range/use-cases.md"
     ],
+    "use-case/input-range--range-styles": [
+      "docs/components/input-range/use-cases.md"
+    ],
     "use-case/input-range--steps": [
       "docs/components/input-range/use-cases.md"
     ],

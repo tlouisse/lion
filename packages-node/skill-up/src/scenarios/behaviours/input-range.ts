@@ -103,4 +103,12 @@ export const inputRangeBehaviours: Record<string, UseCaseBehaviour> = {
       expect(input.disabled, 'the native range input is disabled').to.equal(true);
     },
   },
+
+  // docs: "## Range Styles" (use-cases.md:90). Prose explaining how to style pseudo-elements via
+  // `ScopedStylesController`; there is no `lion-input-range` demo below it to mount.
+  'use-case/input-range--range-styles': {
+    kind: 'minimum',
+    documented: 'the section documents how to style slotted pseudo-elements, with no live demo',
+    reason: 'the section has no example custom element to mount, so it states no runtime behaviour to assert',
+  },
 };

@@ -323,7 +323,7 @@ export const customArrow = () => {
 | Name              | Privacy | Type                     | Default         | Description                                                                                                                                                           | Inherited From |
 | ----------------- | ------- | ------------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `config`          | public  | `Partial<OverlayConfig>` | `{}`            | Configure the many options of the \`OverlayController\`                                                                                                               | OverlayMixin   |
-| `hasArrow`        | public  | `boolean`                | `false`         | Whether an arrow should be displayed                                                                                                                                  |                |
+| `hasArrow`        | public  | `boolean`                | `false`         | Whether an arrow should be displayed                                                                                                                                  | ArrowMixin     |
 | `invokerRelation` | public  | `'label'\|'description'` | `'description'` | Decides whether the tooltip invoker text should be considered a description&#xA;(sets aria-describedby) or a label (sets aria-labelledby).                            |                |
 | `opened`          | public  | `boolean`                | `false`         | If you add the opened attribute a dialog will be opened on page load. The invoker can be left out&#xA;in case the user does not need to be able to reopen the dialog. | OverlayMixin   |
 
@@ -347,7 +347,16 @@ export const customArrow = () => {
 | Name               | Field           | Inherited From |
 | ------------------ | --------------- | -------------- |
 | `invoker-relation` | invokerRelation |                |
+| `has-arrow`        | hasArrow        | ArrowMixin     |
 | `opened`           | opened          | OverlayMixin   |
+
+#### Slots
+
+| Name       | Description                          |
+| ---------- | ------------------------------------ |
+| `backdrop` | The backdrop element for the overlay |
+| `content`  | The content element for the overlay  |
+| `invoker`  | The invoker element for the overlay  |
 
 <hr/>
 

@@ -19,6 +19,12 @@ import { LitElement, html, render } from 'lit-element';
 
 ### Features
 
+- [function to deduplicate mixins (dedupeMixin)](#deduping-of-mixins)
+- Mixin to handle disabled (DisabledMixin)
+- Mixin to handle disabled AND tabIndex (DisabledWithTabIndexMixin)
+- Mixin to manage auto-generated needed slot elements in light dom (SlotMixin)
+- Controller to create scoped styles in LightDOM-using components (ScopedStylesController)
+
 Each building block is imported from a specific module. There is no single entrypoint for them:
 
 | Building block | Import it from |
@@ -36,6 +42,15 @@ import { DisabledMixin, SlotMixin } from '@lion/ui/core.js';
 
 Never guess a specifier from the mixin name: `@lion/ui/core.js` exports the lion mixins, and `dedupeMixin` is the one
 that comes from the separate `@open-wc/dedupe-mixin` package.
+
+#### Scoped styles
+
+`ScopedStylesController` passes a class scope and an escaped host ID to
+`static scopedStyles(scope, scopeId)`. Prefer `#${scopeId}` to scope styles: the ID selector
+has higher specificity than class-only selectors. The controller preserves an existing host ID
+or assigns the generated scope name when none exists; keep the ID unchanged after connection.
+Class-based scoping with `.${scope}` is deprecated, but remains supported for existing styles
+and repeats the scope class three times.
 
 ### Installation
 
