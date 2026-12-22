@@ -3728,9 +3728,14 @@ if (!polyfillCheckEl?.shadowRoot) {
 <p><code>animation-timeline: scroll()</code> and <code>view()</code> drive an animation from scroll position or visibility
 instead of a scroll listener.</p>
 <p><strong>Status.</strong> Newly available: Chrome 115, Firefox 159, Safari 26.</p>
-<h2 id="what-it-replaces-in-lion">What it replaces in Lion</h2>
-<p>JavaScript-driven motion for drawer and sheet: a scroll listener that computes a progress value and
-writes a transform on every frame, plus the cleanup when the overlay closes.</p>
+<h2 id="which-layer">Which layer</h2>
+<p><strong>Extension.</strong> Motion is not core behaviour: a form field that validates, an overlay that traps focus or a
+select that reports its value do not depend on an animation. Scroll-linked motion belongs in an extension
+(motion/theming) that a consumer opts into, together with its reduced-motion policy. The watchlist keeps it
+because the extension must not reimplement what CSS can do — but it is not part of <code>@lion/ui</code>’s core.</p>
+<h2 id="what-it-replaces-in-the-extension-layer">What it replaces in the extension layer</h2>
+<p>JavaScript-driven motion for drawer and sheet: a scroll listener that computes a progress value and writes
+a transform on every frame, plus the cleanup when the overlay closes.</p>
 <h2 id="requirements">Requirements</h2>
 <ul>
 <li><strong>Declarative SSR</strong>: the animation is CSS; the element renders in its base state and the timeline is
@@ -3747,7 +3752,7 @@ CSS timeline too, not only for the JS path.</li>
 <h2 id="what-we-do-until-then">What we do until then</h2>
 <p>The JavaScript path stays the default and stays in <code>*-no-side-effects</code> entrypoints; the platform path is
 detected at runtime and removed when it is Baseline. Nothing in the public API changes when the switch
-flips.</p> </div>  </div> <aside class="docs-toc" data-astro-cid-jzvr7uam> <astro-island uid="24aNvo" component-url="/lion/assets/ui-portal-inpage-nav.CjtzUs2H.js" component-export="UIPortalInpageNav" renderer-url="/lion/assets/client.D1_zeoXu.js" props="{&quot;navData&quot;:[1,[[0,{&quot;name&quot;:[0,&quot;Scroll-driven animations&quot;],&quot;url&quot;:[0,&quot;scroll-driven-animations&quot;]}],[0,{&quot;name&quot;:[0,&quot;What it replaces in Lion&quot;],&quot;url&quot;:[0,&quot;what-it-replaces-in-lion&quot;]}],[0,{&quot;name&quot;:[0,&quot;Requirements&quot;],&quot;url&quot;:[0,&quot;requirements&quot;]}],[0,{&quot;name&quot;:[0,&quot;What we do until then&quot;],&quot;url&quot;:[0,&quot;what-we-do-until-then&quot;]}]]],&quot;data-astro-cid-jzvr7uam&quot;:[0,true]}" ssr client="load" before-hydration-url="/lion/assets/astro_scripts/before-hydration.js.e8yZTJri.js" opts="{&quot;name&quot;:&quot;UIPortalInpageNav&quot;,&quot;value&quot;:true}" await-children><ui-portal-inpage-nav defer-hydration data-astro-cid-jzvr7uam="true"><template shadowroot="open" shadowrootmode="open"><style>
+flips.</p> </div>  </div> <aside class="docs-toc" data-astro-cid-jzvr7uam> <astro-island uid="ZanhBf" component-url="/lion/assets/ui-portal-inpage-nav.CjtzUs2H.js" component-export="UIPortalInpageNav" renderer-url="/lion/assets/client.D1_zeoXu.js" props="{&quot;navData&quot;:[1,[[0,{&quot;name&quot;:[0,&quot;Scroll-driven animations&quot;],&quot;url&quot;:[0,&quot;scroll-driven-animations&quot;]}],[0,{&quot;name&quot;:[0,&quot;Which layer&quot;],&quot;url&quot;:[0,&quot;which-layer&quot;]}],[0,{&quot;name&quot;:[0,&quot;What it replaces in the extension layer&quot;],&quot;url&quot;:[0,&quot;what-it-replaces-in-the-extension-layer&quot;]}],[0,{&quot;name&quot;:[0,&quot;Requirements&quot;],&quot;url&quot;:[0,&quot;requirements&quot;]}],[0,{&quot;name&quot;:[0,&quot;What we do until then&quot;],&quot;url&quot;:[0,&quot;what-we-do-until-then&quot;]}]]],&quot;data-astro-cid-jzvr7uam&quot;:[0,true]}" ssr client="load" before-hydration-url="/lion/assets/astro_scripts/before-hydration.js.e8yZTJri.js" opts="{&quot;name&quot;:&quot;UIPortalInpageNav&quot;,&quot;value&quot;:true}" await-children><ui-portal-inpage-nav defer-hydration data-astro-cid-jzvr7uam="true"><template shadowroot="open" shadowrootmode="open"><style>
   * {
     box-sizing: border-box;
   }
@@ -3827,7 +3832,10 @@ flips.</p> </div>  </div> <aside class="docs-toc" data-astro-cid-jzvr7uam> <astr
               <!--lit-node 1--><a data-part="anchor" data-level="0" href="#scroll-driven-animations"><!--lit-part-->Scroll-driven animations<!--/lit-part--></a>
               <!--lit-part--><!--/lit-part-->
             </li><!--/lit-part--><!--lit-part hK3sjXEFHZM=--><li data-part="listitem">
-              <!--lit-node 1--><a data-part="anchor" data-level="0" href="#what-it-replaces-in-lion"><!--lit-part-->What it replaces in Lion<!--/lit-part--></a>
+              <!--lit-node 1--><a data-part="anchor" data-level="0" href="#which-layer"><!--lit-part-->Which layer<!--/lit-part--></a>
+              <!--lit-part--><!--/lit-part-->
+            </li><!--/lit-part--><!--lit-part hK3sjXEFHZM=--><li data-part="listitem">
+              <!--lit-node 1--><a data-part="anchor" data-level="0" href="#what-it-replaces-in-the-extension-layer"><!--lit-part-->What it replaces in the extension layer<!--/lit-part--></a>
               <!--lit-part--><!--/lit-part-->
             </li><!--/lit-part--><!--lit-part hK3sjXEFHZM=--><li data-part="listitem">
               <!--lit-node 1--><a data-part="anchor" data-level="0" href="#requirements"><!--lit-part-->Requirements<!--/lit-part--></a>

@@ -3729,7 +3729,11 @@ if (!polyfillCheckEl?.shadowRoot) {
 between two documents without a client-side router.</p>
 <p><strong>Status.</strong> Newly available: same-document Chrome 111, Firefox 144, Safari 18; cross-document Chrome
 126, Firefox 162, Safari 18.2.</p>
-<h2 id="what-it-replaces-in-lion">What it replaces in Lion</h2>
+<h2 id="which-layer">Which layer</h2>
+<p><strong>Extension</strong>, with one core exception: the portal’s page transitions are an extension concern, while a
+dialog that morphs from its invoker is behaviour a component may own. The extension ships the page-level
+choreography; the core only exposes the hooks it needs (an element that can be named as a transition source).</p>
+<h2 id="what-it-replaces-in-the-extension-layer">What it replaces in the extension layer</h2>
 <p>The JS choreography around overlays and page changes: measuring the old and new box, animating a clone,
 and hoping the focus lands in the right place afterwards.</p>
 <h2 id="requirements">Requirements</h2>
@@ -3749,7 +3753,7 @@ it.</li>
 <h2 id="what-we-do-until-then">What we do until then</h2>
 <p>The JavaScript path stays the default and stays in <code>*-no-side-effects</code> entrypoints; the platform path is
 detected at runtime and removed when it is Baseline. Nothing in the public API changes when the switch
-flips.</p> </div>  </div> <aside class="docs-toc" data-astro-cid-jzvr7uam> <astro-island uid="MmlU5" component-url="/lion/assets/ui-portal-inpage-nav.CjtzUs2H.js" component-export="UIPortalInpageNav" renderer-url="/lion/assets/client.D1_zeoXu.js" props="{&quot;navData&quot;:[1,[[0,{&quot;name&quot;:[0,&quot;View transitions&quot;],&quot;url&quot;:[0,&quot;view-transitions&quot;]}],[0,{&quot;name&quot;:[0,&quot;What it replaces in Lion&quot;],&quot;url&quot;:[0,&quot;what-it-replaces-in-lion&quot;]}],[0,{&quot;name&quot;:[0,&quot;Requirements&quot;],&quot;url&quot;:[0,&quot;requirements&quot;]}],[0,{&quot;name&quot;:[0,&quot;What we do until then&quot;],&quot;url&quot;:[0,&quot;what-we-do-until-then&quot;]}]]],&quot;data-astro-cid-jzvr7uam&quot;:[0,true]}" ssr client="load" before-hydration-url="/lion/assets/astro_scripts/before-hydration.js.e8yZTJri.js" opts="{&quot;name&quot;:&quot;UIPortalInpageNav&quot;,&quot;value&quot;:true}" await-children><ui-portal-inpage-nav defer-hydration data-astro-cid-jzvr7uam="true"><template shadowroot="open" shadowrootmode="open"><style>
+flips.</p> </div>  </div> <aside class="docs-toc" data-astro-cid-jzvr7uam> <astro-island uid="16lj4X" component-url="/lion/assets/ui-portal-inpage-nav.CjtzUs2H.js" component-export="UIPortalInpageNav" renderer-url="/lion/assets/client.D1_zeoXu.js" props="{&quot;navData&quot;:[1,[[0,{&quot;name&quot;:[0,&quot;View transitions&quot;],&quot;url&quot;:[0,&quot;view-transitions&quot;]}],[0,{&quot;name&quot;:[0,&quot;Which layer&quot;],&quot;url&quot;:[0,&quot;which-layer&quot;]}],[0,{&quot;name&quot;:[0,&quot;What it replaces in the extension layer&quot;],&quot;url&quot;:[0,&quot;what-it-replaces-in-the-extension-layer&quot;]}],[0,{&quot;name&quot;:[0,&quot;Requirements&quot;],&quot;url&quot;:[0,&quot;requirements&quot;]}],[0,{&quot;name&quot;:[0,&quot;What we do until then&quot;],&quot;url&quot;:[0,&quot;what-we-do-until-then&quot;]}]]],&quot;data-astro-cid-jzvr7uam&quot;:[0,true]}" ssr client="load" before-hydration-url="/lion/assets/astro_scripts/before-hydration.js.e8yZTJri.js" opts="{&quot;name&quot;:&quot;UIPortalInpageNav&quot;,&quot;value&quot;:true}" await-children><ui-portal-inpage-nav defer-hydration data-astro-cid-jzvr7uam="true"><template shadowroot="open" shadowrootmode="open"><style>
   * {
     box-sizing: border-box;
   }
@@ -3829,7 +3833,10 @@ flips.</p> </div>  </div> <aside class="docs-toc" data-astro-cid-jzvr7uam> <astr
               <!--lit-node 1--><a data-part="anchor" data-level="0" href="#view-transitions"><!--lit-part-->View transitions<!--/lit-part--></a>
               <!--lit-part--><!--/lit-part-->
             </li><!--/lit-part--><!--lit-part hK3sjXEFHZM=--><li data-part="listitem">
-              <!--lit-node 1--><a data-part="anchor" data-level="0" href="#what-it-replaces-in-lion"><!--lit-part-->What it replaces in Lion<!--/lit-part--></a>
+              <!--lit-node 1--><a data-part="anchor" data-level="0" href="#which-layer"><!--lit-part-->Which layer<!--/lit-part--></a>
+              <!--lit-part--><!--/lit-part-->
+            </li><!--/lit-part--><!--lit-part hK3sjXEFHZM=--><li data-part="listitem">
+              <!--lit-node 1--><a data-part="anchor" data-level="0" href="#what-it-replaces-in-the-extension-layer"><!--lit-part-->What it replaces in the extension layer<!--/lit-part--></a>
               <!--lit-part--><!--/lit-part-->
             </li><!--/lit-part--><!--lit-part hK3sjXEFHZM=--><li data-part="listitem">
               <!--lit-node 1--><a data-part="anchor" data-level="0" href="#requirements"><!--lit-part-->Requirements<!--/lit-part--></a>
