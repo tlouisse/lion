@@ -15,7 +15,7 @@
 | `LionInputDate` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionInputDate` | `#getFormatOptionsViewValueStates` |  |  |
 | `LionInputDate` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionInputDate` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionInputDate` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionInputDate` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionInputDate` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionInputDate` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
@@ -46,6 +46,7 @@
 | `LionInputDate` | `_inputGroupTemplate` |  |  |
 | `LionInputDate` | `_inputId` | string | Unique id that can be used in all light dom |
 | `LionInputDate` | `_inputNode` | HTMLInputElement | HTMLTextAreaElement | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
+| `LionInputDate` | `_isEditingTextField` |  |  |
 | `LionInputDate` | `_isEmpty` |  | Used for Required validation and computation of interaction states |
 | `LionInputDate` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionInputDate` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |

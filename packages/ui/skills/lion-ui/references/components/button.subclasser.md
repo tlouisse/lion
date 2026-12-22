@@ -17,6 +17,7 @@
 | `LionButton` | `__internalSetTabIndex` |  |  |
 | `LionButton` | `__isUserSettingDisabled` | boolean |  |
 | `LionButton` | `__isUserSettingTabIndex` | boolean |  |
+| `LionButton` | `__keyboardClickStarted` | boolean |  |
 | `LionButton` | `__keydownHandler` |  |  |
 | `LionButton` | `__keyupHandler` |  |  |
 | `LionButton` | `__mousedownHandler` |  |  |
@@ -31,6 +32,7 @@
 | `LionButtonReset` | `__internalSetTabIndex` |  |  |
 | `LionButtonReset` | `__isUserSettingDisabled` | boolean |  |
 | `LionButtonReset` | `__isUserSettingTabIndex` | boolean |  |
+| `LionButtonReset` | `__keyboardClickStarted` | boolean |  |
 | `LionButtonReset` | `__keydownHandler` |  |  |
 | `LionButtonReset` | `__keyupHandler` |  |  |
 | `LionButtonReset` | `__mousedownHandler` |  |  |
@@ -50,6 +52,7 @@
 | `LionButtonSubmit` | `__internalSetTabIndex` |  |  |
 | `LionButtonSubmit` | `__isUserSettingDisabled` | boolean |  |
 | `LionButtonSubmit` | `__isUserSettingTabIndex` | boolean |  |
+| `LionButtonSubmit` | `__keyboardClickStarted` | boolean |  |
 | `LionButtonSubmit` | `__keydownHandler` |  |  |
 | `LionButtonSubmit` | `__keyupHandler` |  |  |
 | `LionButtonSubmit` | `__mousedownHandler` |  |  |

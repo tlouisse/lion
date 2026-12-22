@@ -23,13 +23,17 @@
 | `LionSelectInvoker` | `__internalSetTabIndex` |  |  |
 | `LionSelectInvoker` | `__isUserSettingDisabled` | boolean |  |
 | `LionSelectInvoker` | `__isUserSettingTabIndex` | boolean |  |
+| `LionSelectInvoker` | `__keyboardClickStarted` | boolean |  |
 | `LionSelectInvoker` | `__keydownHandler` |  |  |
 | `LionSelectInvoker` | `__keyupHandler` |  |  |
 | `LionSelectInvoker` | `__mousedownHandler` |  |  |
 | `LionSelectInvoker` | `__restoreDisabledTo` | boolean |  |
 | `LionSelectInvoker` | `__restoreTabIndexTo` | number |  |
 | `LionSelectInvoker` | `__setupEvents` |  |  |
+| `LionSelectRich` | `#formElementsUpdatePending` | boolean |  |
+| `LionSelectRich` | `#hasSetup` | boolean |  |
 | `LionSelectRich` | `#isInstanceOfRequiredValidator` |  |  |
+| `LionSelectRich` | `#scheduleFormElementsUpdate` |  |  |
 | `LionSelectRich` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionSelectRich` | `_activeDescendantOwnerNode` | HTMLElement |  |
 | `LionSelectRich` | `_alignInvokerWidth` |  | Align invoker width with content width Make sure display is not set to "none" while calculating the content width |
@@ -38,6 +42,7 @@
 | `LionSelectRich` | `_checkSingleChoiceElements` |  |  |
 | `LionSelectRich` | `_completeRegistration` |  | Resolves the registrationComplete promise. Subclassers can delay if needed |
 | `LionSelectRich` | `_connectSlotMixin` |  |  |
+| `LionSelectRich` | `_defineOverlay` |  |  |
 | `LionSelectRich` | `_defineOverlayConfig` |  |  |
 | `LionSelectRich` | `_dispatchInitialModelValueChangedEvent` |  |  |
 | `LionSelectRich` | `_enhanceLightDomA11y` |  |  |
@@ -46,11 +51,13 @@
 | `LionSelectRich` | `_feedbackConditionMeta` |  | Allows Subclassers to add meta info for feedbackCondition |
 | `LionSelectRich` | `_feedbackNode` |  | Element where validation feedback will be rendered to |
 | `LionSelectRich` | `_feedbackTemplate` |  |  |
-| `LionSelectRich` | `_focusableNode` | HTMLElement | The focusable element: could be an input, textarea, select, button or any other element with tabindex > -1 |
+| `LionSelectRich` | `_focusableNode` | HTMLElement | Must remain public: narrowing the public Listbox member causes TS2415. Unlike Listbox, this override was protected in Lion 0.21.1. |
 | `LionSelectRich` | `_getAriaDescriptionElements` |  | This function exposes descripion elements that a FormGroup should expose to its children. See FormGroupMixin.__getAllDescriptionElementsInParentChain() |
 | `LionSelectRich` | `_getCheckedElements` |  | In the select disabled options are still going to a possible value for example when prefilling or programmatically setting it. |
-| `LionSelectRich` | `_getFromAllFormElements` |  | Implicit :( |
+| `LionSelectRich` | `_getFocusableInvokerEl` |  | Returns the element that can actually receive focus inside the passed invoker (wrapper) element: the element itself when it is focusable, otherwise the first focusable descendant. Custom invokers without a focusable light DOM descendant remain click targets themselves. |
+| `LionSelectRich` | `_getFromAllFormElements` |  | Implicit :( override for FormGroupMixin, as choice fields "fieldsets" will always implement both mixins  TODO: Consider making this explicit by extracting this method to its own mixin and using it in both FormGroupMixin and ChoiceGroupMixin, then override it here This also makes it more DRY as we have same method with similar implementation in FormGroupMixin. I (@jorenbroekema) think the abstraction is worth it here.. |
 | `LionSelectRich` | `_getFromAllFormElementsFilter` |  | A filter function which will exclude a form field when returning false By default, exclude form fields which are disabled  The type is be passed as well for more fine grained control, e.g. distinguish the filter when fetching modelValue versus serializedValue |
+| `LionSelectRich` | `_getInvokerNode` |  |  |
 | `LionSelectRich` | `_getNextEnabledOption` |  |  |
 | `LionSelectRich` | `_getPreviousEnabledOption` |  |  |
 | `LionSelectRich` | `_groupOneTemplate` |  |  |
@@ -70,6 +77,7 @@
 | `LionSelectRich` | `_invokerNode` | LionSelectInvoker |  |
 | `LionSelectRich` | `_isEmpty` |  | Used for Required validation and computation of interaction states |
 | `LionSelectRich` | `_isFormOrFieldset` | boolean | Flag that determines how ".formElements" should behave. For a regular fieldset (see LionFieldset) we expect ".formElements" to be accessible as an object. In case of a radio-group, a checkbox-group or a select/listbox, it should act like an array (see ChoiceGroupMixin). Usually, when false, we deal with a choice-group (radio-group, checkbox-group, (multi)select) |
+| `LionSelectRich` | `_isPermanentlyDisconnected` |  | When we're moving around in dom, disconnectedCallback gets called. Before we decide to teardown, let's wait to see if we were not just moving nodes around. |
 | `LionSelectRich` | `_isPrivateSlot` |  |  |
 | `LionSelectRich` | `_iStateOnLeave` |  | Sets touched value to true and reevaluates prefilled state. When false, on next interaction, user will start with a clean state. |
 | `LionSelectRich` | `_iStateOnValueChange` |  | Sets dirty value and validates when already touched or invalid |
@@ -89,7 +97,7 @@
 | `LionSelectRich` | `_onBeforeRepropagateChildrenValues` |  | Hook for Subclassers to add logic before repropagation |
 | `LionSelectRich` | `_onChildActiveChanged` |  |  |
 | `LionSelectRich` | `_onDirtyChanged` |  | Dispatches event on touched state change |
-| `LionSelectRich` | `_onFormElementsChanged` |  |  |
+| `LionSelectRich` | `_onFormElementsChanged` |  | Called once per microtask batch after registered fields are restored to DOM order. |
 | `LionSelectRich` | `_onLabelClick` |  |  |
 | `LionSelectRich` | `_onListboxContentChanged` |  | A Subclasser can perform additional logic whenever the elements inside the listbox are updated. For instance, when a combobox does server side autocomplete, we want to match highlighted parts client side. |
 | `LionSelectRich` | `_onRequestToAddFormElement` |  | Hook for Subclassers to perform logic before an element is added |
@@ -97,18 +105,24 @@
 | `LionSelectRich` | `_onRequestToRemoveFormElement` |  |  |
 | `LionSelectRich` | `_onTouchedChanged` |  | Dispatches event on touched state change |
 | `LionSelectRich` | `_onValidatorUpdated` |  |  |
+| `LionSelectRich` | `_overlayBackdropNode` |  |  |
 | `LionSelectRich` | `_overlayContentNode` |  |  |
-| `LionSelectRich` | `_overlayInvokerNode` |  |  |
+| `LionSelectRich` | `_overlayContentWrapperNode` |  |  |
+| `LionSelectRich` | `_overlayInvokerNode` |  | The node that opens/closes this overlay.  Resolved in a stable, declarative way (independent of the exact DOM order) by looking, in order, for: 1. a child with `[slot="invoker"]` 2. any element in the same root that opts in via `[data-invoker]` and    references this host by id (`for="<id>"`) 3. a preceding sibling that opts in via `[data-invoker]` |
+| `LionSelectRich` | `_overlayReferenceNode` |  |  |
 | `LionSelectRich` | `_prioritizeAndFilterFeedback` |  | Orders all active validators in this.__validationResult. Can also filter out occurrences (based on interaction states) |
 | `LionSelectRich` | `_repropagationCondition` |  | Based on provided target, this condition determines whether received model-value-changed event should be repropagated |
 | `LionSelectRich` | `_requestedToBeDisabled` | boolean |  |
 | `LionSelectRich` | `_scrollIntoView` |  |  |
 | `LionSelectRich` | `_scrollTargetNode` | HTMLElement |  |
 | `LionSelectRich` | `_setCheckedElements` |  |  |
+| `LionSelectRich` | `_setOpenedWithoutPropertyEffects` |  | When the opened state is changed by an Application Developer,cthe OverlayController is requested to show/hide. It might happen that this request is not honoured (intercepted in before-hide for instance), so that we need to sync the controller state to this webcomponent again, preventing eternal loops. |
 | `LionSelectRich` | `_setupListboxNode` |  |  |
+| `LionSelectRich` | `_setupOpenCloseListeners` |  |  |
 | `LionSelectRich` | `_setupOverlayCtrl` |  |  |
 | `LionSelectRich` | `_showFeedbackConditionFor` |  | Default feedbackCondition condition, used by Subclassers, that will be used when `feedbackCondition()` is not overridden by Application Developer. Show the validity feedback when returning true, don't show when false |
 | `LionSelectRich` | `_teardownListboxNode` |  |  |
+| `LionSelectRich` | `_teardownOpenCloseListeners` |  |  |
 | `LionSelectRich` | `_teardownOverlayCtrl` |  |  |
 | `LionSelectRich` | `_throwWhenInvalidChildModelValue` |  |  |
 | `LionSelectRich` | `_triggerInitialModelValueChangedEvent` |  |  |
@@ -171,11 +185,14 @@
 | `LionSelectRich` | `__setupInvokerNode` |  |  |
 | `LionSelectRich` | `__setupInvokerNodeEventListener` |  |  |
 | `LionSelectRich` | `__setupListboxNodeInteractions` |  | Helper method used within `._setupListboxNode` |
+| `LionSelectRich` | `__setupSyncFromOverlayController` |  |  |
 | `LionSelectRich` | `__setupValidators` |  |  |
 | `LionSelectRich` | `__slotsProvidedByUserOnFirstConnected` | Set<string> | Those are slots that should not be touched by SlotMixin |
 | `LionSelectRich` | `__slotsThatNeedRerender` | Set<string> |  |
 | `LionSelectRich` | `__syncAutofocusToFocusableElement` |  |  |
 | `LionSelectRich` | `__syncInvokerElement` |  |  |
+| `LionSelectRich` | `__syncOverlayActivation` |  |  |
+| `LionSelectRich` | `__syncToOverlayController` |  |  |
 | `LionSelectRich` | `__syncUpdatableHasChanged` |  | Makes the propertyAccessor.`hasChanged` compatible in synchronous updates |
 | `LionSelectRich` | `__syncUpdatableInitialize` |  |  |
 | `LionSelectRich` | `__SyncUpdatableNamespace` | SyncUpdatableNamespace | Namespace for this mixin that guarantees naming clashes will not occur... |
@@ -183,6 +200,7 @@
 | `LionSelectRich` | `__teardownEventListeners` |  |  |
 | `LionSelectRich` | `__teardownEventsForFocusMixin` |  |  |
 | `LionSelectRich` | `__teardownInvokerNode` |  |  |
+| `LionSelectRich` | `__teardownSyncFromOverlayController` |  |  |
 | `LionSelectRich` | `__toggleInvokerDisabled` |  |  |
 | `LionSelectRich` | `__typedChars` | string[] |  |
 | `LionSelectRich` | `__validationResult` | ValidationResultEntry[] | Aggregated result from sync Validators, async Validators and MetaValidators |

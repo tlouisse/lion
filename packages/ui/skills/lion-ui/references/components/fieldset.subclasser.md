@@ -12,7 +12,9 @@
 
 | Class | Member | Type | Description |
 | --- | --- | --- | --- |
+| `LionFieldset` | `#formElementsUpdatePending` | boolean |  |
 | `LionFieldset` | `#isInstanceOfRequiredValidator` |  |  |
+| `LionFieldset` | `#scheduleFormElementsUpdate` |  |  |
 | `LionFieldset` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionFieldset` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
 | `LionFieldset` | `_anyFormElementHas` |  | Returns true when one of the formElements has requested |
@@ -50,6 +52,7 @@
 | `LionFieldset` | `_labelTemplate` |  |  |
 | `LionFieldset` | `_onBeforeRepropagateChildrenValues` |  | Hook for Subclassers to add logic before repropagation |
 | `LionFieldset` | `_onFocusOut` |  |  |
+| `LionFieldset` | `_onFormElementsChanged` |  | Called once per microtask batch after registered fields are restored to DOM order. |
 | `LionFieldset` | `_onLabelClick` |  |  |
 | `LionFieldset` | `_onRequestToAddFormElement` |  | Hook for Subclassers to perform logic before an element is added |
 | `LionFieldset` | `_onRequestToChangeFormElementName` |  |  |

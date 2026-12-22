@@ -14,8 +14,9 @@
 | --- | --- | --- | --- |
 | `LionInputDatepicker` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionInputDatepicker` | `#getFormatOptionsViewValueStates` |  |  |
+| `LionInputDatepicker` | `#hasSetup` | boolean |  |
 | `LionInputDatepicker` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionInputDatepicker` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionInputDatepicker` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionInputDatepicker` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionInputDatepicker` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionInputDatepicker` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
@@ -29,6 +30,7 @@
 | `LionInputDatepicker` | `_callFormatter` |  |  |
 | `LionInputDatepicker` | `_callParser` |  |  |
 | `LionInputDatepicker` | `_connectSlotMixin` |  |  |
+| `LionInputDatepicker` | `_defineOverlay` |  |  |
 | `LionInputDatepicker` | `_defineOverlayConfig` |  | Overrides arrow and keepTogether modifier to be enabled, and adds onCreate and onUpdate hooks to sync from popper state |
 | `LionInputDatepicker` | `_dispatchInitialModelValueChangedEvent` |  |  |
 | `LionInputDatepicker` | `_dispatchModelValueChangedEvent` |  | This is wrapped in a distinct method, so that parents can control when the changed event is fired. For objects, a deep comparison might be needed. |
@@ -41,6 +43,8 @@
 | `LionInputDatepicker` | `_focusableNode` | HTMLElement | The focusable element: could be an input, textarea, select, button or any other element with tabindex > -1 |
 | `LionInputDatepicker` | `_focusCentralDateOnCalendarOpen` | boolean |  |
 | `LionInputDatepicker` | `_getAriaDescriptionElements` |  | This function exposes descripion elements that a FormGroup should expose to its children. See FormGroupMixin.__getAllDescriptionElementsInParentChain() |
+| `LionInputDatepicker` | `_getFocusableInvokerEl` |  | Returns the element that can actually receive focus inside the passed invoker (wrapper) element: the element itself when it is focusable, otherwise the first focusable descendant. Custom invokers without a focusable light DOM descendant remain click targets themselves. |
+| `LionInputDatepicker` | `_getInvokerNode` |  |  |
 | `LionInputDatepicker` | `_getPopperArrowConfig` |  |  |
 | `LionInputDatepicker` | `_groupOneTemplate` |  |  |
 | `LionInputDatepicker` | `_groupTwoTemplate` |  |  |
@@ -59,10 +63,12 @@
 | `LionInputDatepicker` | `_invokerIconTemplate` |  | Subclassers can replace this with their custom extension invoker icon |
 | `LionInputDatepicker` | `_invokerNode` |  |  |
 | `LionInputDatepicker` | `_invokerTemplate` |  | Subclassers can replace this with their custom extension invoker, like `<my-button><calendar-icon></calendar-icon></my-button>` |
+| `LionInputDatepicker` | `_isEditingTextField` |  |  |
 | `LionInputDatepicker` | `_isEmpty` |  | Used for Required validation and computation of interaction states |
 | `LionInputDatepicker` | `_isHandlingCalendarUserInput` | boolean |  |
 | `LionInputDatepicker` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionInputDatepicker` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |
+| `LionInputDatepicker` | `_isPermanentlyDisconnected` |  | When we're moving around in dom, disconnectedCallback gets called. Before we decide to teardown, let's wait to see if we were not just moving nodes around. |
 | `LionInputDatepicker` | `_isPrivateSlot` |  |  |
 | `LionInputDatepicker` | `_iStateOnLeave` |  | Sets touched value to true and reevaluates prefilled state. When false, on next interaction, user will start with a clean state. |
 | `LionInputDatepicker` | `_iStateOnValueChange` |  | Sets dirty value and validates when already touched or invalid |
@@ -79,9 +85,12 @@
 | `LionInputDatepicker` | `_onTouchedChanged` |  | Dispatches event on touched state change |
 | `LionInputDatepicker` | `_onUserInputChanged` |  |  |
 | `LionInputDatepicker` | `_onValidatorUpdated` |  | Responsible for listening param change event and sync the calendar dates with the updated validator params |
+| `LionInputDatepicker` | `_overlayBackdropNode` |  |  |
 | `LionInputDatepicker` | `_overlayContentNode` |  |  |
+| `LionInputDatepicker` | `_overlayContentWrapperNode` |  |  |
 | `LionInputDatepicker` | `_overlayFrameTemplate` |  |  |
-| `LionInputDatepicker` | `_overlayInvokerNode` |  |  |
+| `LionInputDatepicker` | `_overlayInvokerNode` |  | The node that opens/closes this overlay.  Resolved in a stable, declarative way (independent of the exact DOM order) by looking, in order, for: 1. a child with `[slot="invoker"]` 2. any element in the same root that opts in via `[data-invoker]` and    references this host by id (`for="<id>"`) 3. a preceding sibling that opts in via `[data-invoker]` |
+| `LionInputDatepicker` | `_overlayReferenceNode` |  |  |
 | `LionInputDatepicker` | `_overlayTemplate` |  | Defining this overlay as a templates from OverlayMixin this is our source to give as .contentNode to OverlayController. Important: do not change the name of this method. |
 | `LionInputDatepicker` | `_parentFormGroup` | FormRegistrarHost | undefined | The registrar this FormControl registers to, Usually a descendant of FormGroup or ChoiceGroup |
 | `LionInputDatepicker` | `_prioritizeAndFilterFeedback` |  | Orders all active validators in this.__validationResult. Can also filter out occurrences (based on interaction states) |
@@ -91,11 +100,15 @@
 | `LionInputDatepicker` | `_reflectBackOn` |  | Every time .formattedValue is attempted to sync to the view value (on change/blur and on modelValue change), this condition is checked. When enhancing it, it's recommended to call via `return this._myExtraCondition && super._reflectBackOn()` |
 | `LionInputDatepicker` | `_repropagationCondition` |  | Based on provided target, this condition determines whether received model-value-changed event should be repropagated |
 | `LionInputDatepicker` | `_requestedToBeDisabled` | boolean |  |
+| `LionInputDatepicker` | `_setOpenedWithoutPropertyEffects` |  | When the opened state is changed by an Application Developer,cthe OverlayController is requested to show/hide. It might happen that this request is not honoured (intercepted in before-hide for instance), so that we need to sync the controller state to this webcomponent again, preventing eternal loops. |
+| `LionInputDatepicker` | `_setupOpenCloseListeners` |  |  |
 | `LionInputDatepicker` | `_setupOverlayCtrl` |  |  |
 | `LionInputDatepicker` | `_setValueAndPreserveCaret` |  | Restores the cursor to its original position after updating the value. |
 | `LionInputDatepicker` | `_showFeedbackConditionFor` |  | Default feedbackCondition condition, used by Subclassers, that will be used when `feedbackCondition()` is not overridden by Application Developer. Show the validity feedback when returning true, don't show when false |
 | `LionInputDatepicker` | `_syncOnUserSelect` | boolean |  |
 | `LionInputDatepicker` | `_syncValueUpwards` |  | Synchronization from `._inputNode.value` to `LionField` (flow [2]) Downwards syncing should only happen for `LionField`.value changes from 'above'. This triggers _onModelValueChanged and connects user input to the parsing/formatting/serializing loop. |
+| `LionInputDatepicker` | `_teardownOpenCloseListeners` |  |  |
+| `LionInputDatepicker` | `_teardownOverlayCtrl` |  |  |
 | `LionInputDatepicker` | `_triggerInitialModelValueChangedEvent` |  |  |
 | `LionInputDatepicker` | `_updateFeedbackComponent` |  | Responsible for retrieving messages from Validators and (delegation of) rendering them.  For `._feedbackNode` (extension of LionValidationFeedback): - retrieve messages from highest prio Validators - provide the result to custom feedback node and let the custom node decide on their renderings  In both cases: - we compute the 'show' flag (like 'hasErrorVisible') for all types - we set the customValidity message of the highest prio Validator - we set aria-invalid="true" in case hasErrorVisible is true |
 | `LionInputDatepicker` | `_updateShouldShowFeedbackFor` |  |  |
@@ -140,17 +153,20 @@
 | `LionInputDatepicker` | `__rerenderSlot` |  |  |
 | `LionInputDatepicker` | `__restoreDisabledTo` | boolean |  |
 | `LionInputDatepicker` | `__setupRepositionCompletePromise` |  |  |
+| `LionInputDatepicker` | `__setupSyncFromOverlayController` |  |  |
 | `LionInputDatepicker` | `__setupValidators` |  |  |
 | `LionInputDatepicker` | `__slotsProvidedByUserOnFirstConnected` | Set<string> | Those are slots that should not be touched by SlotMixin |
 | `LionInputDatepicker` | `__slotsThatNeedRerender` | Set<string> |  |
 | `LionInputDatepicker` | `__syncAutofocusToFocusableElement` |  |  |
 | `LionInputDatepicker` | `__syncDisabledDates` |  | Validators contain the information to synchronize the input with the min, max and enabled dates of the calendar. |
 | `LionInputDatepicker` | `__syncFromPopperState` |  |  |
+| `LionInputDatepicker` | `__syncToOverlayController` |  |  |
 | `LionInputDatepicker` | `__syncUpdatableHasChanged` |  | Makes the propertyAccessor.`hasChanged` compatible in synchronous updates |
 | `LionInputDatepicker` | `__syncUpdatableInitialize` |  |  |
 | `LionInputDatepicker` | `__SyncUpdatableNamespace` | SyncUpdatableNamespace | Namespace for this mixin that guarantees naming clashes will not occur... |
 | `LionInputDatepicker` | `__syncValidationResult` | ValidationResultEntry[] |  |
 | `LionInputDatepicker` | `__teardownEventsForFocusMixin` |  |  |
+| `LionInputDatepicker` | `__teardownSyncFromOverlayController` |  |  |
 | `LionInputDatepicker` | `__toggleInvokerDisabled` |  |  |
 | `LionInputDatepicker` | `__unregisterFormElement` |  | Putting this in a separate method makes testing easier |
 | `LionInputDatepicker` | `__validationResult` | ValidationResultEntry[] | Aggregated result from sync Validators, async Validators and MetaValidators |

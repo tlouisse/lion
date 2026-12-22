@@ -15,7 +15,7 @@
 | `LionInputRange` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionInputRange` | `#getFormatOptionsViewValueStates` |  |  |
 | `LionInputRange` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionInputRange` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionInputRange` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionInputRange` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionInputRange` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionInputRange` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
@@ -46,6 +46,7 @@
 | `LionInputRange` | `_inputGroupTemplate` |  |  |
 | `LionInputRange` | `_inputId` | string | Unique id that can be used in all light dom |
 | `LionInputRange` | `_inputNode` | HTMLInputElement | HTMLTextAreaElement | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
+| `LionInputRange` | `_isEditingTextField` |  |  |
 | `LionInputRange` | `_isEmpty` |  | Used for Required validation and computation of interaction states |
 | `LionInputRange` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionInputRange` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |
@@ -78,6 +79,7 @@
 | `LionInputRange` | `_updateFeedbackComponent` |  | Responsible for retrieving messages from Validators and (delegation of) rendering them.  For `._feedbackNode` (extension of LionValidationFeedback): - retrieve messages from highest prio Validators - provide the result to custom feedback node and let the custom node decide on their renderings  In both cases: - we compute the 'show' flag (like 'hasErrorVisible') for all types - we set the customValidity message of the highest prio Validator - we set aria-invalid="true" in case hasErrorVisible is true |
 | `LionInputRange` | `_updateShouldShowFeedbackFor` |  |  |
 | `LionInputRange` | `_valueChangedEvent` | string | The event that triggers the dirty state |
+| `LionInputRange` | `_valueDisplay` |  | Get the display info for the current value |
 | `LionInputRange` | `_visibleMessagesAmount` | number | The amount of feedback messages that will visible in LionValidationFeedback |
 | `LionInputRange` | `__appendNodes` |  |  |
 | `LionInputRange` | `__asyncValidationResult` | ValidationResultEntry[] |  |

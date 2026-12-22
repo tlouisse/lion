@@ -12,7 +12,9 @@
 
 | Class | Member | Type | Description |
 | --- | --- | --- | --- |
+| `LionListbox` | `#formElementsUpdatePending` | boolean |  |
 | `LionListbox` | `#isInstanceOfRequiredValidator` |  |  |
+| `LionListbox` | `#scheduleFormElementsUpdate` |  |  |
 | `LionListbox` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionListbox` | `_activeDescendantOwnerNode` | HTMLElement |  |
 | `LionListbox` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
@@ -25,10 +27,10 @@
 | `LionListbox` | `_feedbackConditionMeta` |  | Allows Subclassers to add meta info for feedbackCondition |
 | `LionListbox` | `_feedbackNode` |  | Element where validation feedback will be rendered to |
 | `LionListbox` | `_feedbackTemplate` |  |  |
-| `LionListbox` | `_focusableNode` | HTMLElement | The focusable element: could be an input, textarea, select, button or any other element with tabindex > -1 |
+| `LionListbox` | `_focusableNode` | HTMLElement | Public to preserve the Lion 0.21.1 extension contract. |
 | `LionListbox` | `_getAriaDescriptionElements` |  | This function exposes descripion elements that a FormGroup should expose to its children. See FormGroupMixin.__getAllDescriptionElementsInParentChain() |
 | `LionListbox` | `_getCheckedElements` |  |  |
-| `LionListbox` | `_getFromAllFormElements` |  | Implicit :( |
+| `LionListbox` | `_getFromAllFormElements` |  | Implicit :( override for FormGroupMixin, as choice fields "fieldsets" will always implement both mixins  TODO: Consider making this explicit by extracting this method to its own mixin and using it in both FormGroupMixin and ChoiceGroupMixin, then override it here This also makes it more DRY as we have same method with similar implementation in FormGroupMixin. I (@jorenbroekema) think the abstraction is worth it here.. |
 | `LionListbox` | `_getFromAllFormElementsFilter` |  | A filter function which will exclude a form field when returning false By default, exclude form fields which are disabled  The type is be passed as well for more fine grained control, e.g. distinguish the filter when fetching modelValue versus serializedValue |
 | `LionListbox` | `_getNextEnabledOption` |  |  |
 | `LionListbox` | `_getPreviousEnabledOption` |  |  |
@@ -65,6 +67,7 @@
 | `LionListbox` | `_onBeforeRepropagateChildrenValues` |  | Hook for Subclassers to add logic before repropagation |
 | `LionListbox` | `_onChildActiveChanged` |  |  |
 | `LionListbox` | `_onDirtyChanged` |  | Dispatches event on touched state change |
+| `LionListbox` | `_onFormElementsChanged` |  | Called once per microtask batch after registered fields are restored to DOM order. |
 | `LionListbox` | `_onLabelClick` |  |  |
 | `LionListbox` | `_onListboxContentChanged` |  | A Subclasser can perform additional logic whenever the elements inside the listbox are updated. For instance, when a combobox does server side autocomplete, we want to match highlighted parts client side. |
 | `LionListbox` | `_onRequestToAddFormElement` |  | Hook for Subclassers to perform logic before an element is added |
@@ -136,7 +139,7 @@
 | `LionListbox` | `__validationResult` | ValidationResultEntry[] | Aggregated result from sync Validators, async Validators and MetaValidators |
 | `LionOption` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionOption` | `#getFormatOptionsViewValueStates` |  |  |
-| `LionOption` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionOption` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionOption` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionOption` | `_afterTemplate` |  |  |
 | `LionOption` | `_calculateValues` |  | Responsible for storing all representations(modelValue, serializedValue, formattedValue and value) of the input value. Prevents infinite loops, so all value observers can be treated like they will only be called once, without indirectly calling other observers. (in fact, some are called twice, but the __preventRecursiveTrigger lock prevents the second call from having effect). |
@@ -144,6 +147,7 @@
 | `LionOption` | `_callParser` |  |  |
 | `LionOption` | `_choiceGraphicTemplate` |  |  |
 | `LionOption` | `_dispatchModelValueChangedEvent` |  | This is wrapped in a distinct method, so that parents can control when the changed event is fired. For objects, a deep comparison might be needed. |
+| `LionOption` | `_isEditingTextField` |  |  |
 | `LionOption` | `_isEmpty` |  | Used for required validator. |
 | `LionOption` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionOption` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |

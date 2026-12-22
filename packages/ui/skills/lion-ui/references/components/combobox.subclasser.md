@@ -12,7 +12,10 @@
 
 | Class | Member | Type | Description |
 | --- | --- | --- | --- |
+| `LionCombobox` | `#formElementsUpdatePending` | boolean |  |
+| `LionCombobox` | `#hasSetup` | boolean |  |
 | `LionCombobox` | `#isInstanceOfRequiredValidator` |  |  |
+| `LionCombobox` | `#scheduleFormElementsUpdate` |  |  |
 | `LionCombobox` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionCombobox` | `_activeDescendantOwnerNode` | HTMLElement |  |
 | `LionCombobox` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
@@ -22,6 +25,7 @@
 | `LionCombobox` | `_comboboxNode` | HTMLElement | Wrapper with combobox role for the text input that the end user controls the listbox with. |
 | `LionCombobox` | `_completeRegistration` |  | Resolves the registrationComplete promise. Subclassers can delay if needed |
 | `LionCombobox` | `_customChoices` | Set<unknown> |  |
+| `LionCombobox` | `_defineOverlay` |  |  |
 | `LionCombobox` | `_defineOverlayConfig` |  |  |
 | `LionCombobox` | `_dispatchInitialModelValueChangedEvent` |  |  |
 | `LionCombobox` | `_enhanceLightDomA11y` |  |  |
@@ -33,8 +37,10 @@
 | `LionCombobox` | `_focusableNode` | HTMLElement | The focusable element: could be an input, textarea, select, button or any other element with tabindex > -1 |
 | `LionCombobox` | `_getAriaDescriptionElements` |  | This function exposes descripion elements that a FormGroup should expose to its children. See FormGroupMixin.__getAllDescriptionElementsInParentChain() |
 | `LionCombobox` | `_getCheckedElements` |  |  |
-| `LionCombobox` | `_getFromAllFormElements` |  | Implicit :( |
+| `LionCombobox` | `_getFocusableInvokerEl` |  | Returns the element that can actually receive focus inside the passed invoker (wrapper) element: the element itself when it is focusable, otherwise the first focusable descendant. Custom invokers without a focusable light DOM descendant remain click targets themselves. |
+| `LionCombobox` | `_getFromAllFormElements` |  | Implicit :( override for FormGroupMixin, as choice fields "fieldsets" will always implement both mixins  TODO: Consider making this explicit by extracting this method to its own mixin and using it in both FormGroupMixin and ChoiceGroupMixin, then override it here This also makes it more DRY as we have same method with similar implementation in FormGroupMixin. I (@jorenbroekema) think the abstraction is worth it here.. |
 | `LionCombobox` | `_getFromAllFormElementsFilter` |  | A filter function which will exclude a form field when returning false By default, exclude form fields which are disabled  The type is be passed as well for more fine grained control, e.g. distinguish the filter when fetching modelValue versus serializedValue |
+| `LionCombobox` | `_getInvokerNode` |  |  |
 | `LionCombobox` | `_getNextEnabledOption` |  |  |
 | `LionCombobox` | `_getPreviousEnabledOption` |  |  |
 | `LionCombobox` | `_getTextboxValueFromOption` |  | Return the value to be used for the input value |
@@ -56,6 +62,7 @@
 | `LionCombobox` | `_inputNode` |  | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
 | `LionCombobox` | `_isEmpty` |  | Used for Required validation and computation of interaction states |
 | `LionCombobox` | `_isFormOrFieldset` | boolean | Flag that determines how ".formElements" should behave. For a regular fieldset (see LionFieldset) we expect ".formElements" to be accessible as an object. In case of a radio-group, a checkbox-group or a select/listbox, it should act like an array (see ChoiceGroupMixin). Usually, when false, we deal with a choice-group (radio-group, checkbox-group, (multi)select) |
+| `LionCombobox` | `_isPermanentlyDisconnected` |  | When we're moving around in dom, disconnectedCallback gets called. Before we decide to teardown, let's wait to see if we were not just moving nodes around. |
 | `LionCombobox` | `_iStateOnLeave` |  | Sets touched value to true and reevaluates prefilled state. When false, on next interaction, user will start with a clean state. |
 | `LionCombobox` | `_iStateOnValueChange` |  | Sets dirty value and validates when already touched or invalid |
 | `LionCombobox` | `_labelNode` |  | Element where label will be rendered to |
@@ -75,6 +82,7 @@
 | `LionCombobox` | `_onDirtyChanged` |  | Dispatches event on touched state change |
 | `LionCombobox` | `_onFilterMatch` |  |  |
 | `LionCombobox` | `_onFilterUnmatch` |  |  |
+| `LionCombobox` | `_onFormElementsChanged` |  | Called once per microtask batch after registered fields are restored to DOM order. |
 | `LionCombobox` | `_onKeyUp` |  |  |
 | `LionCombobox` | `_onLabelClick` |  |  |
 | `LionCombobox` | `_onListboxContentChanged` |  | A Subclasser can perform additional logic whenever the elements inside the listbox are updated. For instance, when a combobox does server side autocomplete, we want to match highlighted parts client side. |
@@ -83,8 +91,10 @@
 | `LionCombobox` | `_onRequestToRemoveFormElement` |  |  |
 | `LionCombobox` | `_onTouchedChanged` |  | Dispatches event on touched state change |
 | `LionCombobox` | `_onValidatorUpdated` |  |  |
+| `LionCombobox` | `_overlayBackdropNode` |  |  |
 | `LionCombobox` | `_overlayContentNode` |  |  |
-| `LionCombobox` | `_overlayInvokerNode` |  |  |
+| `LionCombobox` | `_overlayContentWrapperNode` |  |  |
+| `LionCombobox` | `_overlayInvokerNode` |  | The node that opens/closes this overlay.  Resolved in a stable, declarative way (independent of the exact DOM order) by looking, in order, for: 1. a child with `[slot="invoker"]` 2. any element in the same root that opts in via `[data-invoker]` and    references this host by id (`for="<id>"`) 3. a preceding sibling that opts in via `[data-invoker]` |
 | `LionCombobox` | `_overlayListboxTemplate` |  |  |
 | `LionCombobox` | `_overlayReferenceNode` |  |  |
 | `LionCombobox` | `_prioritizeAndFilterFeedback` |  | Orders all active validators in this.__validationResult. Can also filter out occurrences (based on interaction states) |
@@ -95,6 +105,7 @@
 | `LionCombobox` | `_scrollTargetNode` | HTMLElement |  |
 | `LionCombobox` | `_selectionDisplayNode` | SelectionDisplay | null |  |
 | `LionCombobox` | `_setCheckedElements` |  |  |
+| `LionCombobox` | `_setOpenedWithoutPropertyEffects` |  | When the opened state is changed by an Application Developer,cthe OverlayController is requested to show/hide. It might happen that this request is not honoured (intercepted in before-hide for instance), so that we need to sync the controller state to this webcomponent again, preventing eternal loops. |
 | `LionCombobox` | `_setTextboxValue` |  |  |
 | `LionCombobox` | `_setupListboxNode` |  |  |
 | `LionCombobox` | `_setupOpenCloseListeners` |  |  |
@@ -149,6 +160,7 @@
 | `LionCombobox` | `__prevCboxValue` | string |  |
 | `LionCombobox` | `__prevCboxValueNonSelected` | string |  |
 | `LionCombobox` | `__preventScrollingWithArrowKeys` |  |  |
+| `LionCombobox` | `__prevModelValueForCustomEvent` | string | Tracks modelValue across autocompletion cycles so a manual model-value-changed event can be dispatched for custom (unmatched) values, independent of autocomplete mode. |
 | `LionCombobox` | `__prevShownValidationResult` | ValidationResultEntry[] | The shown validation result depends on the visibility of the feedback messages |
 | `LionCombobox` | `__prevValidationResult` | ValidationResultEntry[] |  |
 | `LionCombobox` | `__proxyChildModelValueChanged` |  |  |
@@ -165,13 +177,16 @@
 | `LionCombobox` | `__setupCombobox` |  |  |
 | `LionCombobox` | `__setupEventListeners` |  |  |
 | `LionCombobox` | `__setupListboxNodeInteractions` |  | Helper method used within `._setupListboxNode` |
+| `LionCombobox` | `__setupSyncFromOverlayController` |  |  |
 | `LionCombobox` | `__setupValidators` |  |  |
 | `LionCombobox` | `__shouldAutocompleteNextUpdate` |  |  |
 | `LionCombobox` | `__syncAutofocusToFocusableElement` |  |  |
+| `LionCombobox` | `__syncToOverlayController` |  |  |
 | `LionCombobox` | `__syncValidationResult` | ValidationResultEntry[] |  |
 | `LionCombobox` | `__teardownCombobox` |  |  |
 | `LionCombobox` | `__teardownEventListeners` |  |  |
 | `LionCombobox` | `__teardownEventsForFocusMixin` |  |  |
+| `LionCombobox` | `__teardownSyncFromOverlayController` |  |  |
 | `LionCombobox` | `__textboxInlineComplete` |  |  |
 | `LionCombobox` | `__typedChars` | string[] |  |
 | `LionCombobox` | `__unsyncCheckedIndexOnInputChange` |  | When textbox value doesn't match checkedIndex anymore, update accordingly... |

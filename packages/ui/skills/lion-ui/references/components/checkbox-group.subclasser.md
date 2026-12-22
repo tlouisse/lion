@@ -15,7 +15,7 @@
 | `LionCheckbox` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionCheckbox` | `#getFormatOptionsViewValueStates` |  |  |
 | `LionCheckbox` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionCheckbox` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionCheckbox` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionCheckbox` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionCheckbox` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionCheckbox` | `_afterTemplate` |  |  |
@@ -47,6 +47,7 @@
 | `LionCheckbox` | `_inputGroupTemplate` |  |  |
 | `LionCheckbox` | `_inputId` | string | Unique id that can be used in all light dom |
 | `LionCheckbox` | `_inputNode` | HTMLInputElement | HTMLTextAreaElement | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
+| `LionCheckbox` | `_isEditingTextField` |  |  |
 | `LionCheckbox` | `_isEmpty` |  | Used for required validator. |
 | `LionCheckbox` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionCheckbox` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |
@@ -117,7 +118,9 @@
 | `LionCheckbox` | `__teardownEventsForFocusMixin` |  |  |
 | `LionCheckbox` | `__unregisterFormElement` |  | Putting this in a separate method makes testing easier |
 | `LionCheckbox` | `__validationResult` | ValidationResultEntry[] | Aggregated result from sync Validators, async Validators and MetaValidators |
+| `LionCheckboxGroup` | `#formElementsUpdatePending` | boolean |  |
 | `LionCheckboxGroup` | `#isInstanceOfRequiredValidator` |  |  |
+| `LionCheckboxGroup` | `#scheduleFormElementsUpdate` |  |  |
 | `LionCheckboxGroup` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionCheckboxGroup` | `_allValidators` | (Validator | MetaValidator)[] | Combination of validators provided by Application Developer and the default validators |
 | `LionCheckboxGroup` | `_anyFormElementHas` |  | Returns true when one of the formElements has requested |
@@ -135,7 +138,7 @@
 | `LionCheckboxGroup` | `_feedbackTemplate` |  |  |
 | `LionCheckboxGroup` | `_getAriaDescriptionElements` |  | This function exposes descripion elements that a FormGroup should expose to its children. See FormGroupMixin.__getAllDescriptionElementsInParentChain() |
 | `LionCheckboxGroup` | `_getCheckedElements` |  |  |
-| `LionCheckboxGroup` | `_getFromAllFormElements` |  | Implicit :( |
+| `LionCheckboxGroup` | `_getFromAllFormElements` |  | Implicit :( override for FormGroupMixin, as choice fields "fieldsets" will always implement both mixins  TODO: Consider making this explicit by extracting this method to its own mixin and using it in both FormGroupMixin and ChoiceGroupMixin, then override it here This also makes it more DRY as we have same method with similar implementation in FormGroupMixin. I (@jorenbroekema) think the abstraction is worth it here.. |
 | `LionCheckboxGroup` | `_getFromAllFormElementsFilter` |  | A filter function which will exclude a form field when returning false By default, exclude form fields which are disabled  The type is be passed as well for more fine grained control, e.g. distinguish the filter when fetching modelValue versus serializedValue |
 | `LionCheckboxGroup` | `_groupOneTemplate` |  |  |
 | `LionCheckboxGroup` | `_groupTwoTemplate` |  |  |
@@ -161,6 +164,7 @@
 | `LionCheckboxGroup` | `_onBeforeRepropagateChildrenValues` |  | Hook for Subclassers to add logic before repropagation |
 | `LionCheckboxGroup` | `_onDirtyChanged` |  | Dispatches event on touched state change |
 | `LionCheckboxGroup` | `_onFocusOut` |  |  |
+| `LionCheckboxGroup` | `_onFormElementsChanged` |  | Called once per microtask batch after registered fields are restored to DOM order. |
 | `LionCheckboxGroup` | `_onLabelClick` |  |  |
 | `LionCheckboxGroup` | `_onRequestToAddFormElement` |  | Hook for Subclassers to perform logic before an element is added |
 | `LionCheckboxGroup` | `_onRequestToChangeFormElementName` |  |  |
@@ -221,7 +225,7 @@
 | `LionCheckboxIndeterminate` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionCheckboxIndeterminate` | `#getFormatOptionsViewValueStates` |  |  |
 | `LionCheckboxIndeterminate` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionCheckboxIndeterminate` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionCheckboxIndeterminate` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionCheckboxIndeterminate` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionCheckboxIndeterminate` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionCheckboxIndeterminate` | `_afterTemplate` |  |  |
@@ -255,6 +259,7 @@
 | `LionCheckboxIndeterminate` | `_inputGroupTemplate` |  |  |
 | `LionCheckboxIndeterminate` | `_inputId` | string | Unique id that can be used in all light dom |
 | `LionCheckboxIndeterminate` | `_inputNode` | HTMLInputElement | HTMLTextAreaElement | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
+| `LionCheckboxIndeterminate` | `_isEditingTextField` |  |  |
 | `LionCheckboxIndeterminate` | `_isEmpty` |  | Used for required validator. |
 | `LionCheckboxIndeterminate` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionCheckboxIndeterminate` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |

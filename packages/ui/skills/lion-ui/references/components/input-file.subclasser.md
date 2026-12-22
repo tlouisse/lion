@@ -17,7 +17,7 @@
 | `LionInputFile` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionInputFile` | `#getFormatOptionsViewValueStates` |  |  |
 | `LionInputFile` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionInputFile` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionInputFile` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionInputFile` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionInputFile` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionInputFile` | `_acceptCriteria` |  |  |
@@ -57,6 +57,7 @@
 | `LionInputFile` | `_inputId` | string | Unique id that can be used in all light dom |
 | `LionInputFile` | `_inputNode` | HTMLInputElement | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
 | `LionInputFile` | `_isDragAndDropSupported` |  |  |
+| `LionInputFile` | `_isEditingTextField` |  |  |
 | `LionInputFile` | `_isEmpty` |  | Helper method for the mutually exclusive Required Validator |
 | `LionInputFile` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionInputFile` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |
@@ -88,6 +89,7 @@
 | `LionInputFile` | `_repropagationCondition` |  | Based on provided target, this condition determines whether received model-value-changed event should be repropagated |
 | `LionInputFile` | `_requestedToBeDisabled` | boolean |  |
 | `LionInputFile` | `_selectedFilesMetaData` | InputFile[] |  |
+| `LionInputFile` | `_shouldCreateDownloadUrl` |  | Determines whether a selected file should get a download URL. |
 | `LionInputFile` | `_showFeedbackConditionFor` |  | Default feedbackCondition condition, used by Subclassers, that will be used when `feedbackCondition()` is not overridden by Application Developer. Show the validity feedback when returning true, don't show when false |
 | `LionInputFile` | `_syncValueUpwards` |  | Synchronization from `._inputNode.value` to `LionField` (flow [2]) Downwards syncing should only happen for `LionField`.value changes from 'above'. This triggers _onModelValueChanged and connects user input to the parsing/formatting/serializing loop. |
 | `LionInputFile` | `_triggerInitialModelValueChangedEvent` |  |  |

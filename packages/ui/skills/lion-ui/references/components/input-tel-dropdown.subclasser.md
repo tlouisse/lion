@@ -15,7 +15,7 @@
 | `LionInputTelDropdown` | `#getFormatOptionsMode` |  | This method will be called right before a parser or formatter gets called and computes the formatOptions.mode. In short, it gives meta info about how the user interacted with the form control, as these user interactions can influence the formatting/parsing behavior.  It's important that the behavior of these can be different during a paste or user edit, but not during programmatic setting of values (like setting modelValue). |
 | `LionInputTelDropdown` | `#getFormatOptionsViewValueStates` |  |  |
 | `LionInputTelDropdown` | `#isInstanceOfRequiredValidator` |  |  |
-| `LionInputTelDropdown` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the curent interpretation of separators. |
+| `LionInputTelDropdown` | `#viewValueState` | object | During format/parse, we sometimes need to know how the current viewValue the user interacts with "came to be". Was it already formatted before for instance? If so, in case of an amount input, we might want to stick to the current interpretation of separators. |
 | `LionInputTelDropdown` | `formatOn` | string | Event that will trigger formatting (more precise, visual update of the view, so the user sees the formatted value) Default: 'change' |
 | `LionInputTelDropdown` | `shouldShowFeedbackFor` | ValidationType[] | A temporary storage to transition from hasFeedbackFor to showsFeedbackFor |
 | `LionInputTelDropdown` | `_allCountriesLabel` | string | Group label for all countries, when preferredCountries are shown |
@@ -49,6 +49,7 @@
 | `LionInputTelDropdown` | `_inputGroupTemplate` |  |  |
 | `LionInputTelDropdown` | `_inputId` | string | Unique id that can be used in all light dom |
 | `LionInputTelDropdown` | `_inputNode` | HTMLInputElement | HTMLTextAreaElement | The interactive (form) element. Can be a native element like input/textarea/select or an element with tabindex > -1 |
+| `LionInputTelDropdown` | `_isEditingTextField` |  |  |
 | `LionInputTelDropdown` | `_isEmpty` |  | Used for Required validation and computation of interaction states. We need to override this, because we prefill the input with the region code (like +31), but for proper UX, we don't consider this as having interaction state `prefilled` |
 | `LionInputTelDropdown` | `_isHandlingUserInput` | boolean | Flag that will be set when user interaction takes place (for instance after an 'input' event). Will be added as meta info to the `model-value-changed` event. Depending on whether a user is interacting, formatting logic will be handled differently. |
 | `LionInputTelDropdown` | `_isPasting` | boolean | Whether the user is pasting content. Allows Subclassers to do this in their subclass: |
@@ -57,6 +58,7 @@
 | `LionInputTelDropdown` | `_iStateOnValueChange` |  | Sets dirty value and validates when already touched or invalid |
 | `LionInputTelDropdown` | `_labelNode` |  | Element where label will be rendered to |
 | `LionInputTelDropdown` | `_labelTemplate` |  |  |
+| `LionInputTelDropdown` | `_langIso` | RegionCode | undefined |  |
 | `LionInputTelDropdown` | `_leaveEvent` | string | The event that triggers the touched state |
 | `LionInputTelDropdown` | `_onBeforeRepropagateChildrenValues` |  | Hook for Subclassers to add logic before repropagation |
 | `LionInputTelDropdown` | `_onChange` |  | Dispatches custom bubble event |
