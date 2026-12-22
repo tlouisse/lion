@@ -28,6 +28,7 @@ use custom elements at all.
 | 5   | **Theming and styling**                            | moving a styling problem into a place consumers cannot reach. A feature that styles a state must also let a consumer style it.                                                                                                         |
 | 6   | **A core without custom elements or shadow roots** | logic that can only live inside an element. The same behaviour has to run as a controller or directive in a plain document.                                                                                                            |
 | 7   | **Serialisable relations**                         | relations that exist only in JavaScript, when the same relation could be written in markup.                                                                                                                                            |
+| 8   | **Visible and announced output stay together**     | an announcement without a visible counterpart. Screen reader output may describe or summarise what is on screen; it may not be the only place a message exists (WCAG 4.1.3 status messages, 3.3.1 error identification).               |
 
 ## Core or extension
 
