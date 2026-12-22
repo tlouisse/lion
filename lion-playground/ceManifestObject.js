@@ -6550,12 +6550,58 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                },
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                },
                 "inheritedFrom": {
                   "name": "OverlayMixin",
                   "module": "components/overlays/src/OverlayMixin.js"
@@ -8405,12 +8451,58 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                },
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                },
                 "inheritedFrom": {
                   "name": "OverlayMixin",
                   "module": "components/overlays/src/OverlayMixin.js"
@@ -8777,7 +8869,7 @@ export default {
             "mixins": [
               {
                 "name": "OverlayMixin",
-                "package": "@lion/ui/overlays.js"
+                "module": "/components/overlays/src/OverlayMixin.js"
               }
             ],
             "superclass": {
@@ -22503,12 +22595,58 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                },
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                },
                 "inheritedFrom": {
                   "name": "OverlayMixin",
                   "module": "components/overlays/src/OverlayMixin.js"
@@ -24596,12 +24734,58 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                },
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                },
                 "inheritedFrom": {
                   "name": "OverlayMixin",
                   "module": "components/overlays/src/OverlayMixin.js"
@@ -36291,6 +36475,31 @@ export default {
               },
               {
                 "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false"
+              },
+              {
+                "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "config",
                 "parameters": [
                   {
@@ -36416,6 +36625,11 @@ export default {
               },
               {
                 "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private"
+              },
+              {
+                "kind": "method",
                 "name": "_teardownOverlayCtrl",
                 "privacy": "protected"
               },
@@ -36535,12 +36749,42 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private"
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false"
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false"
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                }
               },
               {
                 "kind": "method",
@@ -38235,12 +38479,58 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                },
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                },
                 "inheritedFrom": {
                   "name": "OverlayMixin",
                   "module": "components/overlays/src/OverlayMixin.js"
@@ -41158,12 +41448,58 @@ export default {
             "members": [
               {
                 "kind": "field",
+                "name": "#bootstrapOpen",
+                "privacy": "private",
+                "type": {
+                  "text": "(() => void) | undefined"
+                },
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "method",
+                "name": "#createOverlayCtrl",
+                "privacy": "private",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
                 "name": "#hasSetup",
                 "privacy": "private",
                 "type": {
                   "text": "boolean"
                 },
                 "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#openRequested",
+                "privacy": "private",
+                "type": {
+                  "text": "boolean"
+                },
+                "default": "false",
+                "inheritedFrom": {
+                  "name": "OverlayMixin",
+                  "module": "components/overlays/src/OverlayMixin.js"
+                }
+              },
+              {
+                "kind": "field",
+                "name": "#setupPromise",
+                "privacy": "private",
+                "type": {
+                  "text": "Promise<void> | undefined"
+                },
                 "inheritedFrom": {
                   "name": "OverlayMixin",
                   "module": "components/overlays/src/OverlayMixin.js"
@@ -41542,11 +41878,11 @@ export default {
             "mixins": [
               {
                 "name": "ArrowMixin",
-                "package": "@lion/ui/overlays.js"
+                "module": "/components/overlays/src/ArrowMixin.js"
               },
               {
                 "name": "OverlayMixin",
-                "package": "@lion/ui/overlays.js"
+                "module": "/components/overlays/src/OverlayMixin.js"
               }
             ],
             "superclass": {
