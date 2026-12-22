@@ -31,13 +31,16 @@ needs today.
 
 - **Declarative SSR**: nothing to render — a message is by definition an event after load, so this is
   the one candidate where SSR does not apply. The initial error text still has to be in the document.
-- **Performance**: less DOM churn per validation cycle; a message no longer needs a node that survives
-  re-renders.
+- **Performance**: less DOM churn per validation cycle; a message no longer needs a duplicated live
+  region that survives re-renders - the visible text still has to.
 - **Backwards compatibility**: detection is `'ariaNotify' in Element.prototype`; the live region stays
   as the fallback.
 - **Accessibility**: this is an accessibility feature, but its wording is reader-specific. Our screen
   reader tests have to pin the phrase, not just the fact that something was announced.
-- **Theming**: not applicable; the message is never visible.
+- **Visible and announced output stay together**: `ariaNotify` may only announce something that has a
+  visible counterpart in the UI - the error text under the field, the toast on screen, the state change
+  the user can see. It is never the only channel, otherwise sighted users lose the message and screen
+  reader users get information nobody else has. What changes is the delivery, not the content.
 - **Core without custom elements**: the controller can call it on any element, which is exactly the
   point.
 
