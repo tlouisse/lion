@@ -1,35 +1,36 @@
 /**
  * @typedef {import('../../../types/index.js').SwcTraversalContext} SwcTraversalContext
- * @typedef {import('../../../types/index.js').AstNode} AstVariableDeclarator
+ * @typedef {import('@swc/core').VariableDeclarator} SwcVariableDeclarator
  * @typedef {import('../../../types/index.js').SwcVisitor} SwcVisitor
  * @typedef {import('../../../types/index.js').SwcBinding} SwcBinding
  * @typedef {import('../../../types/index.js').SwcScope} SwcScope
  * @typedef {import('../../../types/index.js').SwcPath} SwcPath
  * @typedef {import("oxc-parser").ParseResult} OxcParseResult
- * @typedef {import('../../../types/index.js').AstNode} OxcNode
- * @typedef {import('../../../types/index.js').AstNode} AstModule
- * @typedef {import('../../../types/index.js').AstNode & {
+ * @typedef {import('@swc/core').Identifier} SwcIdentifierNode
+ * @typedef {import('@swc/core').Node} OxcNode
+ * @typedef {import('@swc/core').Module} SwcAstModule
+ * @typedef {import('@swc/core').Node & {
  *   value?: string;
  *   name?: string;
- *   imported?: AstNode;
- *   orig?: AstNode;
- *   local?: AstNode;
- *   exported?: AstNode;
- *   id?: AstNode;
- *   identifier?: AstNode;
+ *   imported?: SwcNode;
+ *   orig?: SwcNode;
+ *   local?: SwcNode;
+ *   exported?: SwcNode;
+ *   id?: SwcNode;
+ *   identifier?: SwcNode;
  *   kind?: string;
- *   source?: AstNode;
- *   init?: AstNode;
- *   declaration?: AstNode;
- *   expression?: AstNode;
- *   specifiers?: AstNode[];
- *   body?: AstNode[];
- * }} AstNode
+ *   source?: SwcNode;
+ *   init?: SwcNode;
+ *   declaration?: SwcNode;
+ *   expression?: SwcNode;
+ *   specifiers?: SwcNode[];
+ *   body?: SwcNode[];
+ * }} SwcNode
  */
 
 /**
  * Contains all node info, to create paths from
- * @type {WeakMap<AstNode,SwcPath>}
+ * @type {WeakMap<SwcNode,SwcPath>}
  */
 const swcPathCache = new WeakMap();
 
@@ -44,22 +45,24 @@ const fnTypes = [
 const nonBlockParentTypes = [...fnTypes, 'SwitchStatement', 'ClassDeclaration'];
 
 /**
- * @param {AstNode|OxcNode} node
+ * @param {SwcNode|OxcNode} node
  */
 export function nameOf(node) {
+  // @ts-expect-error
   return node.value || node.name;
 }
 
 /**
- * @param {AstNode|OxcNode} node
+ * @param {SwcNode|OxcNode} node
  */
 export function importedOf(node) {
-  // babel names the specifier `local`, oxc names it `imported`
-  return node?.imported || node?.local;
+  // @ts-expect-error
+  // babel/oxc vs swc
+  return node?.imported || node?.orig || node?.local;
 }
 
 /**
- * @param {AstNode|OxcNode} node
+ * @param {SwcNode|OxcNode} node
  */
 export function isProperty(node) {
   if (!node) return false;
@@ -83,8 +86,8 @@ export function isProperty(node) {
  */
 function getNewScope(swcPath, currentScope, traversalContext) {
   const { node, parent } = swcPath;
-  // const hasNonBlockParent = (/** @type {AstNode} */ nd) => nonBlockParentTypes.includes(nd.type);
-  const isFn = (/** @type {AstNode} */ nd) => nd && fnTypes.includes(nd.type);
+  // const hasNonBlockParent = (/** @type {SwcNode} */ nd) => nonBlockParentTypes.includes(nd.type);
+  const isFn = (/** @type {SwcNode} */ nd) => nd && fnTypes.includes(nd.type);
 
   const isIsolatedBlockStatement = !isFn(parent) && node.type === 'BlockStatement';
 
@@ -121,21 +124,21 @@ function getNewScope(swcPath, currentScope, traversalContext) {
 }
 
 /**
- * @param {AstNode} node
+ * @param {SwcNode} node
  */
 export function getPathFromNode(node) {
   return swcPathCache.get(node);
 }
 
 /**
- * @param {AstNode} node
- * @param {AstNode|null} parent
+ * @param {SwcNode} node
+ * @param {SwcNode|null} parent
  * @param {() => void} stop
  * @param {SwcScope} [scope]
  * @returns {SwcPath}
  */
 function createSwcPath(node, parent, stop, scope) {
-  const swcParent = /** @type {AstNode} */ (parent);
+  const swcParent = /** @type {SwcNode} */ (parent);
   /** @type {SwcPath} */
   const swcPath = {
     node,
@@ -174,7 +177,7 @@ function createSwcPath(node, parent, stop, scope) {
  * - a declaration (like "const a = 1")?
  * - an import specifier (like "import { a } from 'b'")?
  * Handy to know if the parents of Identifiers mark a binding
- * @param {AstNode} parent
+ * @param {SwcNode} parent
  * @param {string} identifierName
  */
 function isBindingNode(parent, identifierName) {
@@ -192,7 +195,7 @@ function isBindingNode(parent, identifierName) {
 
 /**
  * Is the node a reference to a binding (like "alert(a);")?
- * @param {AstNode} parent
+ * @param {SwcNode} parent
  */
 function isBindingRefNode(parent) {
   return ![
@@ -211,9 +214,9 @@ function isBindingRefNode(parent) {
  */
 function addPotentialBindingOrRefToScope(swcPathForIdentifier) {
   const { node: rawNode, parent: rawParent, scope, parentPath } = swcPathForIdentifier;
-  const node = /** @type {AstNode} */ (rawNode);
-  const parent = /** @type {AstNode} */ (rawParent);
-  const grandParentNode = /** @type {AstNode|undefined} */ (
+  const node = /** @type {SwcNode} */ (rawNode);
+  const parent = /** @type {SwcNode} */ (rawParent);
+  const grandParentNode = /** @type {SwcNode|undefined} */ (
     swcPathForIdentifier.parentPath?.parentPath?.node
   );
 
@@ -223,7 +226,7 @@ function addPotentialBindingOrRefToScope(swcPathForIdentifier) {
   if (isBindingNode(parent, nameOf(node))) {
     /** @type {SwcBinding} */
     const binding = {
-      identifier: /** @type {AstNode} */ (parent?.id || parent?.identifier),
+      identifier: /** @type {SwcNode} */ (parent?.id || parent?.identifier),
       // kind: 'var',
       refs: [],
       path: /** @type {SwcPath} */ (swcPathForIdentifier.parentPath || swcPathForIdentifier),
@@ -251,8 +254,8 @@ function addPotentialBindingOrRefToScope(swcPathForIdentifier) {
     }
     const idName =
       nameOf(node) ||
-      nameOf(/** @type {AstNode} */ (node.local)) ||
-      nameOf(/** @type {AstNode} */ (node.orig || node.imported));
+      nameOf(/** @type {SwcNode} */ (node.local)) ||
+      nameOf(/** @type {SwcNode} */ (node.orig || node.imported));
 
     // eslint-disable-next-line no-param-reassign
     scopeBindingBelongsTo.bindings[idName] = binding;
@@ -288,7 +291,7 @@ function addPotentialBindingOrRefToScope(swcPathForIdentifier) {
 /**
  * Is the node is the root of the ast?
  * in Babel, this is the equivalent of Program
- * @param {AstNode} node
+ * @param {SwcNode} node
  * @returns {boolean}
  */
 function isRootNode(node) {
@@ -296,8 +299,8 @@ function isRootNode(node) {
 }
 
 /**
- * @param {{node: AstNode; }} node
- * @param {(data:{child:AstNode}) => void} callback
+ * @param {{node: SwcNode; }} node
+ * @param {(data:{child:SwcNode}) => void} callback
  */
 const loopChildren = ({ node }, callback) => {
   for (const [childKey, childVal] of Object.entries(node)) {
@@ -353,14 +356,15 @@ function visit(swcPath, visitor, traversalContext) {
 }
 
 /**
- * Simple traversal for an AST result: an oxc `ParseResult` (or its `program`), or a babel AST.
- * @param {OxcParseResult|AstModule|AstNode} oxcAst
+ * Simple traversal for swc ast.
+ * @param {OxcParseResult|SwcAstModule|SwcNode} oxcAst
  * @param {SwcVisitor} visitor
  * @param {object} config
  * @param {boolean} [config.needsAdvancedPaths] needs a full traversal before starting the visitor, which is less performant. Only enable when path.get() is used
  */
 export function oxcTraverse(oxcAst, visitor, { needsAdvancedPaths = false } = {}) {
-  // Before traversing, normalize the parse result to its root node
+  // @ts-expect-error
+  // Before traversing, normalize so that we're still compatible with both oxc and swc
   const ast = oxcAst.program || oxcAst;
   /**
    * For performance, the author of a visitor can call this to stop further traversal
@@ -371,8 +375,8 @@ export function oxcTraverse(oxcAst, visitor, { needsAdvancedPaths = false } = {}
   };
 
   /**
-   * @param {AstNode} node
-   * @param {AstNode|null} parent
+   * @param {SwcNode} node
+   * @param {SwcNode|null} parent
    * @param {SwcScope} scope
    * @param {boolean} hasPreparedTree
    * @param {SwcTraversalContext} traversalContext
@@ -398,11 +402,11 @@ export function oxcTraverse(oxcAst, visitor, { needsAdvancedPaths = false } = {}
   };
 
   /**
-   * @param {AstNode} node
-   * @param {AstNode|null} parent
+   * @param {SwcNode} node
+   * @param {SwcNode|null} parent
    * @param {SwcScope} scope
    * @param {SwcTraversalContext} traversalContext
-   * @param {{haltCondition?: (node: AstNode) => boolean;}} [config]
+   * @param {{haltCondition?: (node: SwcNode) => boolean;}} [config]
    */
   const prepareTree = (node, parent, scope, traversalContext, { haltCondition } = {}) => {
     if (!node?.type) {
@@ -416,8 +420,8 @@ export function oxcTraverse(oxcAst, visitor, { needsAdvancedPaths = false } = {}
   };
 
   /**
-   * @param {AstNode} node
-   * @param {AstNode|null} parent
+   * @param {SwcNode} node
+   * @param {SwcNode|null} parent
    * @param {SwcScope} scope
    * @param {{hasPreparedTree?: boolean;}} config
    * @param {SwcTraversalContext} traversalContext

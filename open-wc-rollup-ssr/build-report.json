@@ -1,0 +1,56 @@
+{
+  "rollup": "3.30.0",
+  "openWcBuildingRollup": "3.0.2",
+  "input": "./client/index.html",
+  "output": "client/dist",
+  "entry": "f769ec79.js",
+  "entryBytes": 5447,
+  "bundles": [
+    {
+      "name": "vendor",
+      "file": "vendor-13e543cf.js",
+      "bytes": 66568
+    },
+    {
+      "name": "lion-forms",
+      "file": "lion-forms-04260fb7.js",
+      "bytes": 38614
+    },
+    {
+      "name": "lion-overlays",
+      "file": "lion-overlays-c1978296.js",
+      "bytes": 32710
+    },
+    {
+      "name": "lion-localize",
+      "file": "lion-localize-ac158c84.js",
+      "bytes": 9715
+    },
+    {
+      "name": "lion-core",
+      "file": "lion-core-f8d68a1a.js",
+      "bytes": 8111
+    },
+    {
+      "name": "app",
+      "file": "f769ec79.js",
+      "bytes": 5447
+    }
+  ],
+  "modules": 237,
+  "chunks": 42,
+  "lazy": {
+    "chunks": 36,
+    "bytes": 22987
+  },
+  "assets": [
+    {
+      "file": "c47525a9.css",
+      "bytes": 349
+    },
+    {
+      "file": "index.html",
+      "bytes": 948
+    }
+  ]
+}

@@ -1,0 +1,669 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A Lion app, bundled by rollup</title><link rel="stylesheet" href="c47525a9.css"><link rel="preload" href="./f769ec79.js" as="script" crossorigin="anonymous"><link rel="preload" href="./vendor-13e543cf.js" as="script" crossorigin="anonymous"><link rel="preload" href="./lion-forms-04260fb7.js" as="script" crossorigin="anonymous"><link rel="preload" href="./lion-core-f8d68a1a.js" as="script" crossorigin="anonymous"><link rel="preload" href="./lion-overlays-c1978296.js" as="script" crossorigin="anonymous"><link rel="preload" href="./lion-localize-ac158c84.js" as="script" crossorigin="anonymous"></head><body><h1>A Lion app, bundled by rollup</h1><p>@lion/ui components, run through the real @open-wc/building-rollup config.</p><div id="app"><!--lit-part SU/0mRv9c7A=-->
+  <!--lit-node 0--><lion-input    id="name" label="Your name" shows-feedback-for type="text" placeholder><template shadowroot="open" shadowrootmode="open"><style>
+          /**********************
+            {block} .form-field
+           ********************/
+
+          :host {
+            display: block;
+          }
+
+          :host([hidden]) {
+            display: none;
+          }
+
+          :host([disabled]) {
+            pointer-events: none;
+          }
+
+          :host([disabled]) .form-field__label ::slotted(*),
+          :host([disabled]) .form-field__help-text ::slotted(*) {
+            color: var(--disabled-text-color, #767676);
+          }
+
+          :host([label-sr-only]) .form-field__label {
+            position: absolute;
+            top: 0;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(100%);
+            clip: rect(1px, 1px, 1px, 1px);
+            white-space: nowrap;
+            border: 0;
+            margin: 0;
+            padding: 0;
+          }
+
+          /***********************
+            {block} .input-group
+           *********************/
+
+          .input-group__container {
+            display: flex;
+          }
+
+          .input-group__input {
+            flex: 1;
+            display: flex;
+          }
+
+          /***** {state} :disabled *****/
+          :host([disabled]) .input-group ::slotted([slot='input']) {
+            color: var(--disabled-text-color, #767676);
+          }
+
+          /***********************
+            {block} .form-control
+           **********************/
+
+          .input-group__container > .input-group__input ::slotted(.form-control) {
+            flex: 1 1 auto;
+            margin: 0; /* remove input margin in Safari */
+            font-size: 100%; /* normalize default input font-size */
+          }
+        </style><!--lit-part VsJxC1S54wE=-->
+        <div class="form-field__group-one"><!--lit-part hSaGCwUVAAA=--> <!--lit-part fhMdGS4AUuw=-->
+        <div class="form-field__label">
+          <slot name="label"></slot>
+        </div>
+      <!--/lit-part--> <!--lit-part vqF1le5+28E=-->
+        <small class="form-field__help-text">
+          <slot name="help-text"></slot>
+        </small>
+      <!--/lit-part--> <!--/lit-part--></div>
+        <div class="form-field__group-two"><!--lit-part hSaGCwUVAAA=--> <!--lit-part lidMeVuQ8Ds=-->
+        <div class="input-group">
+          <!--lit-part kNN3Qz0bj6o=-->
+        <div class="input-group__before">
+          <slot name="before"></slot>
+        </div>
+      <!--/lit-part-->
+          <div class="input-group__container">
+            <!--lit-part--><!--/lit-part--> <!--lit-part XyrJaLLX3ig=-->
+        <div class="input-group__input">
+          <slot name="input"></slot>
+        </div>
+      <!--/lit-part-->
+            <!--lit-part--><!--/lit-part-->
+          </div>
+          <!--lit-part Hz8OpbLaC9I=-->
+        <div class="input-group__after">
+          <slot name="after"></slot>
+        </div>
+      <!--/lit-part-->
+        </div>
+      <!--/lit-part--> <!--lit-part QS0QFBEClrE=-->
+        <div class="form-field__feedback">
+          <slot name="feedback"></slot>
+        </div>
+      <!--/lit-part--> <!--/lit-part--></div>
+      <!--/lit-part--></template></lion-input>
+  <p>
+    <!--lit-node 2--><lion-button  tabindex="0" type="button"><template shadowroot="open" shadowrootmode="open"><style>
+        :host {
+          position: relative;
+          display: inline-flex;
+          box-sizing: border-box;
+          vertical-align: middle;
+          line-height: 24px;
+          background-color: #eee; /* minimal styling to make it recognizable as btn */
+          color: black; /* if we set background, we should set color as well, like a native button */
+          padding: 8px; /* padding to fix with min-height */
+          outline: none; /* focus style handled below */
+          cursor: default; /* we should always see the default arrow, never a caret */
+          /* TODO: remove, native button also allows selection. Could be usability concern... */
+          user-select: none;
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+        }
+
+        :host::before {
+          content: '';
+
+          /* center vertically and horizontally */
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+
+          /* Minimum click area to meet [WCAG Success Criterion 2.5.5 Target Size (Enhanced)](https://www.w3.org/TR/WCAG22/#target-size-enhanced) */
+          min-height: 44px;
+          min-width: 44px;
+          width: 100%;
+          height: 100%;
+        }
+
+        .button-content {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Show focus styles on keyboard focus. */
+        :host(:focus:not([disabled])),
+        :host(:focus-visible) {
+          /* if you extend, please overwrite */
+          outline: 2px solid #bde4ff;
+        }
+
+        /* Hide focus styles if they're not needed, for example,
+        when an element receives focus via the mouse. */
+        :host(:focus:not(:focus-visible)) {
+          outline: 0;
+        }
+
+        :host(:hover) {
+          /* if you extend, please overwrite */
+          background: #f4f6f7;
+        }
+
+        :host(:active), /* keep native :active to render quickly where possible */
+        :host([active]) /* use custom [active] to fix IE11 */ {
+          /* if you extend, please overwrite */
+          background: gray;
+        }
+
+        :host([hidden]) {
+          display: none;
+        }
+
+        :host([disabled]) {
+          pointer-events: none;
+          /* if you extend, please overwrite */
+          background: lightgray;
+          color: #adadad;
+          fill: #adadad;
+        }
+      </style><!--lit-part km1DhXP5RGg=--> <div class="button-content"><slot></slot></div> <!--/lit-part--></template>Greet</lion-button>
+  </p>
+  <p id="output">Waiting for a name…</p>
+
+  <h2>Overlays</h2>
+  <!-- Not a <p>: the html parser closes it before the overlay panels' <div>s, which would take the
+       content out of the dialog element and leave OverlayController without a .contentNode. -->
+  <div class="row">
+    <lion-dialog><template shadowroot="open" shadowrootmode="open"><!--lit-part EydtG0Df99Q=-->
+      <slot name="invoker"></slot>
+      <div id="overlay-content-node-wrapper">
+        <slot name="content"></slot>
+      </div>
+    <!--/lit-part--></template>
+      <lion-button  slot="invoker" tabindex="0" type="button"><template shadowroot="open" shadowrootmode="open"><style>
+        :host {
+          position: relative;
+          display: inline-flex;
+          box-sizing: border-box;
+          vertical-align: middle;
+          line-height: 24px;
+          background-color: #eee; /* minimal styling to make it recognizable as btn */
+          color: black; /* if we set background, we should set color as well, like a native button */
+          padding: 8px; /* padding to fix with min-height */
+          outline: none; /* focus style handled below */
+          cursor: default; /* we should always see the default arrow, never a caret */
+          /* TODO: remove, native button also allows selection. Could be usability concern... */
+          user-select: none;
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+        }
+
+        :host::before {
+          content: '';
+
+          /* center vertically and horizontally */
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+
+          /* Minimum click area to meet [WCAG Success Criterion 2.5.5 Target Size (Enhanced)](https://www.w3.org/TR/WCAG22/#target-size-enhanced) */
+          min-height: 44px;
+          min-width: 44px;
+          width: 100%;
+          height: 100%;
+        }
+
+        .button-content {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Show focus styles on keyboard focus. */
+        :host(:focus:not([disabled])),
+        :host(:focus-visible) {
+          /* if you extend, please overwrite */
+          outline: 2px solid #bde4ff;
+        }
+
+        /* Hide focus styles if they're not needed, for example,
+        when an element receives focus via the mouse. */
+        :host(:focus:not(:focus-visible)) {
+          outline: 0;
+        }
+
+        :host(:hover) {
+          /* if you extend, please overwrite */
+          background: #f4f6f7;
+        }
+
+        :host(:active), /* keep native :active to render quickly where possible */
+        :host([active]) /* use custom [active] to fix IE11 */ {
+          /* if you extend, please overwrite */
+          background: gray;
+        }
+
+        :host([hidden]) {
+          display: none;
+        }
+
+        :host([disabled]) {
+          pointer-events: none;
+          /* if you extend, please overwrite */
+          background: lightgray;
+          color: #adadad;
+          fill: #adadad;
+        }
+      </style><!--lit-part km1DhXP5RGg=--> <div class="button-content"><slot></slot></div> <!--/lit-part--></template>Open dialog</lion-button>
+      <div slot="content" class="panel">
+        <p>A modal dialog, from the overlays system.</p>
+        <!--lit-node 11--><lion-button  tabindex="0" type="button"><template shadowroot="open" shadowrootmode="open"><style>
+        :host {
+          position: relative;
+          display: inline-flex;
+          box-sizing: border-box;
+          vertical-align: middle;
+          line-height: 24px;
+          background-color: #eee; /* minimal styling to make it recognizable as btn */
+          color: black; /* if we set background, we should set color as well, like a native button */
+          padding: 8px; /* padding to fix with min-height */
+          outline: none; /* focus style handled below */
+          cursor: default; /* we should always see the default arrow, never a caret */
+          /* TODO: remove, native button also allows selection. Could be usability concern... */
+          user-select: none;
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+        }
+
+        :host::before {
+          content: '';
+
+          /* center vertically and horizontally */
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+
+          /* Minimum click area to meet [WCAG Success Criterion 2.5.5 Target Size (Enhanced)](https://www.w3.org/TR/WCAG22/#target-size-enhanced) */
+          min-height: 44px;
+          min-width: 44px;
+          width: 100%;
+          height: 100%;
+        }
+
+        .button-content {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Show focus styles on keyboard focus. */
+        :host(:focus:not([disabled])),
+        :host(:focus-visible) {
+          /* if you extend, please overwrite */
+          outline: 2px solid #bde4ff;
+        }
+
+        /* Hide focus styles if they're not needed, for example,
+        when an element receives focus via the mouse. */
+        :host(:focus:not(:focus-visible)) {
+          outline: 0;
+        }
+
+        :host(:hover) {
+          /* if you extend, please overwrite */
+          background: #f4f6f7;
+        }
+
+        :host(:active), /* keep native :active to render quickly where possible */
+        :host([active]) /* use custom [active] to fix IE11 */ {
+          /* if you extend, please overwrite */
+          background: gray;
+        }
+
+        :host([hidden]) {
+          display: none;
+        }
+
+        :host([disabled]) {
+          pointer-events: none;
+          /* if you extend, please overwrite */
+          background: lightgray;
+          color: #adadad;
+          fill: #adadad;
+        }
+      </style><!--lit-part km1DhXP5RGg=--> <div class="button-content"><slot></slot></div> <!--/lit-part--></template>Close</lion-button>
+      </div>
+    </lion-dialog>
+
+    <lion-tooltip><template shadowroot="open" shadowrootmode="open"><style>
+          :host {
+            --tooltip-arrow-width: 12px;
+            --tooltip-arrow-height: 8px;
+          }
+
+          .arrow svg {
+            display: block;
+          }
+
+          .arrow {
+            position: absolute;
+            width: var(--tooltip-arrow-width);
+            height: var(--tooltip-arrow-height);
+          }
+
+          .arrow__graphic {
+            display: block;
+          }
+
+          [data-popper-placement^='top'] .arrow {
+            bottom: calc(-1 * var(--tooltip-arrow-height));
+          }
+
+          [data-popper-placement^='bottom'] .arrow {
+            top: calc(-1 * var(--tooltip-arrow-height));
+          }
+
+          [data-popper-placement^='bottom'] .arrow__graphic {
+            transform: rotate(180deg);
+          }
+
+          [data-popper-placement^='left'] .arrow {
+            right: calc(
+              -1 *
+                (
+                  var(--tooltip-arrow-height) +
+                    (var(--tooltip-arrow-width) - var(--tooltip-arrow-height)) / 2
+                )
+            );
+          }
+
+          [data-popper-placement^='left'] .arrow__graphic {
+            transform: rotate(270deg);
+          }
+
+          [data-popper-placement^='right'] .arrow {
+            left: calc(
+              -1 *
+                (
+                  var(--tooltip-arrow-height) +
+                    (var(--tooltip-arrow-width) - var(--tooltip-arrow-height)) / 2
+                )
+            );
+          }
+
+          [data-popper-placement^='right'] .arrow__graphic {
+            transform: rotate(90deg);
+          }
+
+          :host(:not([has-arrow])) .arrow {
+            display: none;
+          }
+        
+        :host {
+          display: inline-block;
+        }
+
+        :host([hidden]) {
+          display: none;
+        }
+
+        ::slotted([slot='content']) {
+          width: max-content;
+        }
+      </style><!--lit-part 2Tb20sBFj6Y=-->
+        <slot name="invoker"></slot>
+        <div id="overlay-content-node-wrapper">
+          <slot name="content"></slot>
+          <!--lit-part be+X+F44b/I=-->
+        <div class="arrow" aria-hidden="true" data-popper-arrow><!--lit-part J6MFgXJcsvA=-->
+        <svg viewBox="0 0 12 8" class="arrow__graphic">
+          <path d="M 0,0 h 12 L 6,8 z"></path>
+        </svg>
+      <!--/lit-part--></div>
+      <!--/lit-part-->
+        </div>
+      <!--/lit-part--></template>
+      <lion-button  slot="invoker" tabindex="0" type="button"><template shadowroot="open" shadowrootmode="open"><style>
+        :host {
+          position: relative;
+          display: inline-flex;
+          box-sizing: border-box;
+          vertical-align: middle;
+          line-height: 24px;
+          background-color: #eee; /* minimal styling to make it recognizable as btn */
+          color: black; /* if we set background, we should set color as well, like a native button */
+          padding: 8px; /* padding to fix with min-height */
+          outline: none; /* focus style handled below */
+          cursor: default; /* we should always see the default arrow, never a caret */
+          /* TODO: remove, native button also allows selection. Could be usability concern... */
+          user-select: none;
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+        }
+
+        :host::before {
+          content: '';
+
+          /* center vertically and horizontally */
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+
+          /* Minimum click area to meet [WCAG Success Criterion 2.5.5 Target Size (Enhanced)](https://www.w3.org/TR/WCAG22/#target-size-enhanced) */
+          min-height: 44px;
+          min-width: 44px;
+          width: 100%;
+          height: 100%;
+        }
+
+        .button-content {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Show focus styles on keyboard focus. */
+        :host(:focus:not([disabled])),
+        :host(:focus-visible) {
+          /* if you extend, please overwrite */
+          outline: 2px solid #bde4ff;
+        }
+
+        /* Hide focus styles if they're not needed, for example,
+        when an element receives focus via the mouse. */
+        :host(:focus:not(:focus-visible)) {
+          outline: 0;
+        }
+
+        :host(:hover) {
+          /* if you extend, please overwrite */
+          background: #f4f6f7;
+        }
+
+        :host(:active), /* keep native :active to render quickly where possible */
+        :host([active]) /* use custom [active] to fix IE11 */ {
+          /* if you extend, please overwrite */
+          background: gray;
+        }
+
+        :host([hidden]) {
+          display: none;
+        }
+
+        :host([disabled]) {
+          pointer-events: none;
+          /* if you extend, please overwrite */
+          background: lightgray;
+          color: #adadad;
+          fill: #adadad;
+        }
+      </style><!--lit-part km1DhXP5RGg=--> <div class="button-content"><slot></slot></div> <!--/lit-part--></template>Hover for a tooltip</lion-button>
+      <span slot="content">Rendered in the overlay container, not in this subtree.</span>
+    </lion-tooltip>
+
+    <lion-drawer><template shadowroot="open" shadowrootmode="open"><style>
+  :host {
+    display: block;
+    height: 100%;
+    --min-width: 72px;
+    --max-width: 320px;
+    --min-height: auto;
+    --max-height: fit-content;
+    --start-width: var(--min-width);
+    --start-height: 100%;
+    --transition-property: width;
+  }
+
+  :host([position='top']) {
+    width: 100%;
+    --min-width: 0px;
+    --max-width: none;
+    --min-height: 50px;
+    --max-height: 200px;
+    --start-width: 100%;
+    --start-height: var(--min-height);
+    --transition-property: height;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    width: var(--start-width);
+    height: var(--start-height);
+    min-width: var(--min-width);
+    max-width: var(--max-width);
+    min-height: var(--min-height);
+    max-height: var(--max-height);
+    overflow: hidden;
+    box-sizing: border-box;
+    transition: var(--transition-property) 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+  }
+
+  .headline-container {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  :host([position='right']) .headline-container {
+    flex-direction: row-reverse;
+  }
+
+  .content-container {
+    overflow: hidden;
+    flex-grow: 1;
+  }
+
+  ::slotted([slot='content']) {
+    width: var(--max-width);
+  }
+</style><!--lit-part HKaPTjDiAQ0=-->
+      <div class="container">
+        <div class="headline-container">
+          <slot name="invoker"></slot>
+          <slot name="headline"></slot>
+        </div>
+        <div class="content-container">
+          <slot name="content"></slot>
+        </div>
+      </div>
+    <!--/lit-part--></template>
+      <lion-button  slot="invoker" tabindex="0" type="button"><template shadowroot="open" shadowrootmode="open"><style>
+        :host {
+          position: relative;
+          display: inline-flex;
+          box-sizing: border-box;
+          vertical-align: middle;
+          line-height: 24px;
+          background-color: #eee; /* minimal styling to make it recognizable as btn */
+          color: black; /* if we set background, we should set color as well, like a native button */
+          padding: 8px; /* padding to fix with min-height */
+          outline: none; /* focus style handled below */
+          cursor: default; /* we should always see the default arrow, never a caret */
+          /* TODO: remove, native button also allows selection. Could be usability concern... */
+          user-select: none;
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          -ms-user-select: none;
+        }
+
+        :host::before {
+          content: '';
+
+          /* center vertically and horizontally */
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+
+          /* Minimum click area to meet [WCAG Success Criterion 2.5.5 Target Size (Enhanced)](https://www.w3.org/TR/WCAG22/#target-size-enhanced) */
+          min-height: 44px;
+          min-width: 44px;
+          width: 100%;
+          height: 100%;
+        }
+
+        .button-content {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Show focus styles on keyboard focus. */
+        :host(:focus:not([disabled])),
+        :host(:focus-visible) {
+          /* if you extend, please overwrite */
+          outline: 2px solid #bde4ff;
+        }
+
+        /* Hide focus styles if they're not needed, for example,
+        when an element receives focus via the mouse. */
+        :host(:focus:not(:focus-visible)) {
+          outline: 0;
+        }
+
+        :host(:hover) {
+          /* if you extend, please overwrite */
+          background: #f4f6f7;
+        }
+
+        :host(:active), /* keep native :active to render quickly where possible */
+        :host([active]) /* use custom [active] to fix IE11 */ {
+          /* if you extend, please overwrite */
+          background: gray;
+        }
+
+        :host([hidden]) {
+          display: none;
+        }
+
+        :host([disabled]) {
+          pointer-events: none;
+          /* if you extend, please overwrite */
+          background: lightgray;
+          color: #adadad;
+          fill: #adadad;
+        }
+      </style><!--lit-part km1DhXP5RGg=--> <div class="button-content"><slot></slot></div> <!--/lit-part--></template>Toggle drawer</lion-button>
+      <div slot="content" class="panel">
+        <p>A drawer, same overlay machinery, different placement.</p>
+      </div>
+    </lion-drawer>
+  </div>
+<!--/lit-part--></div><script type="module" src="./f769ec79.js"></script></body></html>

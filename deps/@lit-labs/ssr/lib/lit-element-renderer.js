@@ -28,10 +28,10 @@ export class LitElementRenderer extends ElementRenderer {
         // This property needs to remain unminified.
         return ctor['_$litElement$'];
     }
-    constructor(tagName) {
+    constructor(tagName, ceClass = customElements.get(tagName)) {
         super(tagName);
         this._disabled = false;
-        this.element = new (customElements.get(this.tagName))();
+        this.element = new ceClass();
         // Reflect internals AOM attributes back to the DOM prior to hydration to
         // ensure search bots can accurately parse element semantics prior to
         // hydration. This is called whenever an instance of ElementInternals is

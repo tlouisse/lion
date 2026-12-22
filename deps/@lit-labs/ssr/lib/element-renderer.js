@@ -17,7 +17,16 @@ export const getElementRenderer = ({ elementRenderers }, tagName, ceClass = cust
     // custom elements with a `client-only` attribute, so punting for now.
     for (const renderer of elementRenderers) {
         if (renderer.matchesClass(ceClass, tagName, attributes)) {
-            return new renderer(tagName);
+            // --- scoped-registry patch (patches/@lit-labs+ssr+*.patch) ---
+            // `ceClass` was resolved (possibly against a host's scoped registry - see render-value.js's
+            // own half of this patch) purely to decide WHICH RENDERER TYPE applies here; the renderer's
+            // own constructor then threw that decision away and re-derived its OWN element instance by
+            // looking the tag name back up against the single global `customElements` (see
+            // LitElementRenderer's constructor) - silently discarding everything the scoped lookup just
+            // established. Passing `ceClass` straight through means the renderer instantiates the SAME
+            // class that was actually resolved, not whatever the global registry happens to have under
+            // this tag name.
+            return new renderer(tagName, ceClass);
         }
     }
     return new FallbackRenderer(tagName);

@@ -24,5 +24,6 @@ export default {
   "enhanced-resolve": "node_modules/enhanced-resolve/lib/index.js",
   "node-fetch": "node_modules/@lit-labs/ssr/node_modules/node-fetch/src/index.js",
   "parse5": "node_modules/parse5/dist/index.js",
-  "entities": "node_modules/parse5/node_modules/entities/dist/esm/index.js"
+  "entities": "node_modules/parse5/node_modules/entities/dist/esm/index.js",
+  "rollup": "node_modules/rollup/dist/es/rollup.browser.js"
 };

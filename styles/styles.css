@@ -1777,15 +1777,21 @@ html {
 }
 
 .mobile-menu {
-    /* A modal dialog: the top layer, so nothing the hero does can contain it. */
+    /* A modal dialog: the top layer, so nothing the hero does can contain it. It always takes the whole
+     * viewport - a drawer that is only as tall as its content leaves the page showing underneath it and
+     * reads as a popover instead of a menu. `100dvh` is the visible viewport, so a phone's collapsing
+     * toolbar does not clip the foot; the column layout keeps head and foot in place while the tree
+     * scrolls between them. */
     margin: 0;
     padding: 0;
     border: none;
     border-radius: 0;
     max-width: none;
-    max-height: none;
     width: 100%;
-    background: var(--header-bg);
+    /* Opaque, not the bar's token: `--header-bg` is 90% opaque, which is right for a 48px strip and wrong for a
+     * sheet that covers the page - the hero text reads straight through it. The page's own background is the
+     * surface a full-screen menu should have. */
+    background: var(--bg-color);
     color: var(--text-primary);
     box-shadow: 0 18px 44px rgb(0 0 0 / 0.22);
 }
@@ -1830,6 +1836,35 @@ html {
     background: color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 
+/* A section row is a disclosure now, at every level: no default marker, and one chevron that turns
+   when it opens, right-aligned so the label keeps the same left edge as a plain link. */
+.mobile-menu__summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.mobile-menu__summary::-webkit-details-marker {
+    display: none;
+}
+
+.mobile-menu__summary::after {
+    content: '';
+    width: 0.45em;
+    height: 0.45em;
+    margin-left: auto;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    opacity: 0.5;
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Open flips it up: a downward chevron on an expanded section reads as "there is more below" and is the
+ * one thing people misread in a drawer. */
+.mobile-menu__group[open] > .mobile-menu__summary::after {
+    transform: rotate(-135deg);
+}
+
 .mobile-menu__sublink {
     display: block;
     padding: 8px 14px 8px 28px;
@@ -1848,7 +1883,17 @@ html {
 }
 
 .mobile-menu nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* A full-screen drawer should not show the platform scrollbar: the tree scrolls, the edge stays clean. */
+    scrollbar-width: none;
     padding: 12px calc(var(--page-gutter, 24px)) 4px;
+}
+
+.mobile-menu nav::-webkit-scrollbar {
+    display: none;
 }
 
 .mobile-menu__foot {
@@ -1888,14 +1933,14 @@ html {
     }
 
     .mobile-menu {
-        /* Full width, and a step short of full height: it reads as a sheet rather than a takeover, and the foot's
-         * switch still lands on the sheet's own bottom edge. A dialog's height is its content however the inset
-         * is set, so the cap is stated. */
+        /* The full viewport, always: no inset, no gap at the bottom. A dialog's height is its content however
+         * the inset is set, so the height is stated; the sheet itself never scrolls - the tree inside it does,
+         * which is what keeps the head and the theme switch pinned to the two edges. */
         position: fixed;
         inset: 0;
-        height: calc(100dvh - 32px);
-        max-height: calc(100dvh - 32px);
-        overflow-y: auto;
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: hidden;
         transform: translateY(-12px);
         opacity: 0;
         transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1905,16 +1950,30 @@ html {
         }
     }
 
+    /* Only an open sheet is laid out: a closed `<dialog>` stays display:none, so it can never sit over the page
+     * as an invisible full-screen box. The column layout keeps the head and the foot at the two edges while the
+     * tree scrolls between them. */
     .mobile-menu[open] {
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        overflow: hidden;
         opacity: 1;
         transform: translateY(0);
     }
 
     /*
-     * The tree is read, not driven: every level is expanded, so the only thing separating a child from its parent
-     * is the indent the builder sets as --menu-indent. Without it the children read as siblings.
+     * The indent is a second cue, not the only one: every level is a disclosure now, so a child is also set apart
+     * by being inside its parent's `details`. The indent still matters once a section is open, where without it the
+     * children read as siblings of their parent.
      */
     .mobile-menu .mobile-menu__link {
+        padding-left: calc(14px + var(--menu-indent, 0px));
+    }
+
+    /* A landing link and the summaries beside it sit on one indent: the base padding of a sublink was 28px,
+     * which read as a third level next to a level-1 summary at 20px. Same formula for both. */
+    .mobile-menu .mobile-menu__sublink {
         padding-left: calc(14px + var(--menu-indent, 0px));
     }
 
@@ -1923,10 +1982,12 @@ html {
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        /* The right inset puts the close on the same centre as the bar's toggle (measured: 338px), so the two
-         * controls sit in one column when the sheet opens. The left inset is the bar's own gutter, so the logo
-         * starts where the bar's logo starts. */
-        padding: 10px 30px 4px var(--page-gutter, 24px);
+        /* The head copies the bar's geometry instead of guessing at it. The bar's row is 36px tall inside a 24px
+         * inset, so its controls centre 42px from the top; its trailing slot is one 12px flex gap short of the
+         * content edge, which is where the toggle's centre lands. Mirroring both puts the close on the same centre
+         * as the mark, and the logo on the bar's left edge, at every width. */
+        min-height: 36px;
+        padding: 24px calc(var(--page-gutter, 24px) + 12px) 24px var(--page-gutter, 24px);
     }
 
     /* No ring: the cross is the control, and it carries its own hit area so a thumb still finds it. */
@@ -1934,8 +1995,8 @@ html {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 44px;
-        height: 44px;
+        width: 2rem;
+        height: 2rem;
         padding: 0;
         border: none;
         background: none;
@@ -1944,8 +2005,8 @@ html {
     }
 
     .mobile-menu__close svg {
-        width: 26px;
-        height: 26px;
+        width: 1.25rem;
+        height: 1.25rem;
     }
 
     .mobile-menu__close:hover {
@@ -1973,21 +2034,6 @@ html {
 
     .mobile-menu__group[open] > summary .mobile-menu__section-link {
         color: var(--text-primary);
-    }
-
-    .mobile-menu__summary::after {
-        content: '';
-        width: 0.42rem;
-        height: 0.42rem;
-        margin-left: 8px;
-        border-right: 1.4px solid currentColor;
-        border-bottom: 1.4px solid currentColor;
-        transform: rotate(45deg);
-        transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .mobile-menu__group[open] > summary::after {
-        transform: rotate(-135deg);
     }
 }
 

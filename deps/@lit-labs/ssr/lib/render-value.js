@@ -626,8 +626,24 @@ And the inner template was:
                 // need to return a thunk function so that we mutate the renderInfo
                 // state at the right time during the render.
                 renderResult.push(() => {
+                    // --- scoped-registry patch (patches/@lit-labs+ssr+*.patch) ---
+                    // `op.ctor` was resolved ONCE, against the single global `customElements`, the first
+                    // time this template's opcodes were ever built (see getTemplateOpcodes above) - and
+                    // then cached forever on the template, shared by every host that ever renders it. Two
+                    // hosts scoping the SAME tag name to two DIFFERENT classes could never both be right:
+                    // whichever host happened to trigger that first opcode build "won" the tag name for
+                    // every host, forever, for the life of the process.
+                    // The fix: re-resolve the constructor on every render, against whichever custom-element
+                    // host this tag is actually nested under right now (if any), before falling back to the
+                    // cached/global one. A host opts in by exposing a `.registry` with a scoped-elements-
+                    // registry shape (`.get(tagName)` - e.g. `@lit-labs/ssr-dom-shim`'s
+                    // `CustomElementRegistry`, created per-instance rather than aliased to the global); a
+                    // host that does not is rendered exactly as before.
+                    const scopedHost = renderInfo.customElementHostStack.at(-1);
+                    const scopedCtor = scopedHost?.element?.registry?.get?.(op.tagName);
+                    const resolvedCtor = scopedCtor ?? op.ctor;
                     // Instantiate the element and its renderer
-                    const instance = getElementRenderer(renderInfo, op.tagName, op.ctor, op.staticAttributes);
+                    const instance = getElementRenderer(renderInfo, op.tagName, resolvedCtor, op.staticAttributes);
                     if (instance.element) {
                         addElementToEventPath(instance.element, renderInfo);
                         renderInfo.eventTargetStack.push(instance.element);

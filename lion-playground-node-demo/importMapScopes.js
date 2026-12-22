@@ -1,5 +1,8 @@
 export default {
   "/server/": {
+    "rollup": {
+      ".": "node_modules/rollup/dist/es/rollup.js"
+    },
     "@lit-labs/ssr-client": {
       ".": "node_modules/@lit-labs/ssr-client/node/index.js",
       "./lit-element-hydrate-support.js": "node_modules/@lit-labs/ssr-client/node/lit-element-hydrate-support.js"
