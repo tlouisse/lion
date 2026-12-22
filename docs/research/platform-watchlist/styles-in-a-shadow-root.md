@@ -1,11 +1,12 @@
 ---
+kind: gap
 parts:
   - Styles inside a shadow root
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Styles inside a shadow root'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Styles inside a shadow root
+  key: Research >> Platform watchlist >> Styles inside a shadow root
   title: Styles inside a shadow root
   order: 3
   parent: Research

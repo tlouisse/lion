@@ -1,11 +1,12 @@
 ---
+kind: gap
 parts:
   - Cross-root ARIA
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Cross-root ARIA'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Cross-root ARIA
+  key: Research >> Platform watchlist >> Cross-root ARIA
   title: Cross-root ARIA
   order: 2
   parent: Research

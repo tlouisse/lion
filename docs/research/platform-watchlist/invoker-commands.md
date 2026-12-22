@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - Invoker commands
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Invoker commands'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Invoker commands
+  key: Research >> Platform watchlist >> Invoker commands
   title: Invoker commands
   order: 8
   parent: Research

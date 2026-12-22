@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - Light dismiss
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Light dismiss'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Light dismiss
+  key: Research >> Platform watchlist >> Light dismiss
   title: Light dismiss
   order: 9
   parent: Research

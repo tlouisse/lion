@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - Scoped registries, from v0 to v1
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Scoped registries, from v0 to v1'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Scoped registries, from v0 to v1
+  key: Research >> Platform watchlist >> Scoped registries, from v0 to v1
   title: Scoped registries, from v0 to v1
   order: 7
   parent: Research

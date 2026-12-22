@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - Focus model in lists
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Focus model in lists'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Focus model in lists
+  key: Research >> Platform watchlist >> Focus model in lists
   title: Focus model in lists
   order: 6
   parent: Research

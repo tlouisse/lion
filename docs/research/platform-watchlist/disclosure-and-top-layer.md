@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - Disclosure and the top layer
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Disclosure and the top layer'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Disclosure and the top layer
+  key: Research >> Platform watchlist >> Disclosure and the top layer
   title: Disclosure and the top layer
   order: 5
   parent: Research

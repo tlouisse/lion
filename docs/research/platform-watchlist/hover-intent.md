@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - Hover intent
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Hover intent'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Hover intent
+  key: Research >> Platform watchlist >> Hover intent
   title: Hover intent
   order: 10
   parent: Research

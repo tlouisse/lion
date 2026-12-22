@@ -1,11 +1,12 @@
 ---
+kind: gap
 parts:
   - Attribute forwarding
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'Attribute forwarding'
 eleventyNavigation:
-  key: Research >> Platform gaps >> Attribute forwarding
+  key: Research >> Platform watchlist >> Attribute forwarding
   title: Attribute forwarding
   order: 12
   parent: Research

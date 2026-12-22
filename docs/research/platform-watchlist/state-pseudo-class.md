@@ -1,11 +1,12 @@
 ---
+kind: candidate
 parts:
   - :state() for cross-root styling
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: ':state() for cross-root styling'
 eleventyNavigation:
-  key: Research >> Platform gaps >> :state() for cross-root styling
+  key: Research >> Platform watchlist >> :state() for cross-root styling
   title: :state() for cross-root styling
   order: 11
   parent: Research

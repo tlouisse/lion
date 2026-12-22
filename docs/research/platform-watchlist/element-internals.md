@@ -1,11 +1,12 @@
 ---
+kind: gap
 parts:
   - ElementInternals does not survive server rendering
-  - Platform gaps
+  - Platform watchlist
   - Research
 title: 'ElementInternals does not survive server rendering'
 eleventyNavigation:
-  key: Research >> Platform gaps >> ElementInternals does not survive server rendering
+  key: Research >> Platform watchlist >> ElementInternals does not survive server rendering
   title: ElementInternals does not survive server rendering
   order: 4
   parent: Research
