@@ -29,6 +29,13 @@ use custom elements at all.
 | 6   | **A core without custom elements or shadow roots** | logic that can only live inside an element. The same behaviour has to run as a controller or directive in a plain document.                                                                                                            |
 | 7   | **Serialisable relations**                         | relations that exist only in JavaScript, when the same relation could be written in markup.                                                                                                                                            |
 
+## Core or extension
+
+The list applies to every candidate, but requirement 6 (a core without custom elements) only decides the
+**core** ones: an extension candidate ships in its own package and may assume the element it extends. The
+other six requirements apply to both, because an extension that breaks SSR, performance, accessibility or
+theming is still a regression — it is just a regression a consumer opted into.
+
 ## Why requirement 1 is first
 
 A declarative shadow root paints before script runs; a custom state that is only set from JavaScript

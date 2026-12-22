@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - Slotted content
   - Platform watchlist

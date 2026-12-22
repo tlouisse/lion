@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - Focus model in lists
   - Platform watchlist

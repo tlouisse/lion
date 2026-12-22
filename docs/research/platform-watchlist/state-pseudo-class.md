@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - :state() for cross-root styling
   - Platform watchlist

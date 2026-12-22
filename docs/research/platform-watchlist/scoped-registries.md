@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - Scoped registries, from v0 to v1
   - Platform watchlist

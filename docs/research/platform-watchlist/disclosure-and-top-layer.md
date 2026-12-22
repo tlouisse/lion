@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - Disclosure and the top layer
   - Platform watchlist

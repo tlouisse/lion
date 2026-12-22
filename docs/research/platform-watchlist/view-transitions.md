@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: extension
 parts:
   - View transitions
   - Platform watchlist
@@ -20,7 +21,13 @@ between two documents without a client-side router.
 **Status.** Newly available: same-document Chrome 111, Firefox 144, Safari 18; cross-document Chrome
 126, Firefox 162, Safari 18.2.
 
-## What it replaces in Lion
+## Which layer
+
+**Extension**, with one core exception: the portal's page transitions are an extension concern, while a
+dialog that morphs from its invoker is behaviour a component may own. The extension ships the page-level
+choreography; the core only exposes the hooks it needs (an element that can be named as a transition source).
+
+## What it replaces in the extension layer
 
 The JS choreography around overlays and page changes: measuring the old and new box, animating a clone,
 and hoping the focus lands in the right place afterwards.

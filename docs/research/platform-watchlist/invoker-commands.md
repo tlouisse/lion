@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - Invoker commands
   - Platform watchlist

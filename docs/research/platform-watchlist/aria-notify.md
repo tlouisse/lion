@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - ariaNotify
   - Platform watchlist

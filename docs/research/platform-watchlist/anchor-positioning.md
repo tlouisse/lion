@@ -1,5 +1,6 @@
 ---
 kind: candidate
+layer: core
 parts:
   - Anchor positioning
   - Platform watchlist

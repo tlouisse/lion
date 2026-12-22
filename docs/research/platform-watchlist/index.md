@@ -51,24 +51,36 @@ shape.
 
 ## Candidates
 
-| #   | candidate                                                                              | Baseline                           | replaces in Lion                                  |
-| :-- | :------------------------------------------------------------------------------------- | :--------------------------------- | :------------------------------------------------ |
-| 0   | [Scoped registries](/research/platform-watchlist/scoped-registries/)                   | low (146 / 159 / 26)               | the registry polyfill and its per-shadow registry |
-| 1   | [Disclosure and the top layer](/research/platform-watchlist/disclosure-and-top-layer/) | dialog high, popover low           | the overlay container and its JS placement        |
-| 2   | [Invoker commands](/research/platform-watchlist/invoker-commands/)                     | low (135 / 144 / 26.2)             | `@click` handlers that toggle `opened`            |
-| 3   | [Light dismiss](/research/platform-watchlist/light-dismiss/)                           | low (`closedby`, 134 / 141 / 27.3) | the outside-click listener                        |
-| 4   | [Focus model in lists](/research/platform-watchlist/focus-model-in-lists/)             | no (`focusgroup`, Chrome 150)      | roving tabindex in menu, tabs, listbox            |
-| 5   | [Hover intent](/research/platform-watchlist/hover-intent/)                             | no (`interestfor`, Chrome 149)     | the tooltip open/close timers                     |
-| 6   | [`::state()`](/research/platform-watchlist/state-pseudo-class/)                        | high (125 / 126 / 17.4)            | attribute-classes as the styling contract         |
-| 7   | [Customizable `<select>`](/research/platform-watchlist/customizable-select/)           | no (135 / – / 27)                  | `lion-select-rich` and its listbox dropdown       |
-| 8   | [Anchor positioning](/research/platform-watchlist/anchor-positioning/)                 | low (157 / 162 / 27)               | Popper inside the overlay controller              |
-| 9   | [`ariaNotify()`](/research/platform-watchlist/aria-notify/)                            | low (141 / 150 / 27)               | `aria-live` plumbing in form feedback and toasts  |
-| 10  | [CSS module scripts](/research/platform-watchlist/css-module-scripts/)                 | no (123 / 147 / –)                 | hand-rolled `adoptedStyleSheets` wiring           |
-| 11  | [`@scope`](/research/platform-watchlist/css-scope/)                                    | low (143 / 146 / 26.4)             | per-component style scoping workarounds           |
-| 12  | [`field-sizing`](/research/platform-watchlist/field-sizing/)                           | low (123 / 152 / 26.2)             | the `autosize` dependency                         |
-| 13  | [Scroll-driven animations](/research/platform-watchlist/scroll-driven-animations/)     | low (115 / 159 / 26)               | JS animation for drawer and sheet                 |
-| 14  | [View transitions](/research/platform-watchlist/view-transitions/)                     | low (111 / 144 / 18)               | JS page and dialog transitions                    |
-| 15  | [`::slotted` and `has-slotted`](/research/platform-watchlist/has-slotted/)             | has-slotted no (Firefox 136)       | slot-inspection workarounds                       |
+| #   | candidate                                                                              | layer     | Baseline                           | replaces in Lion                                  |
+| :-- | :------------------------------------------------------------------------------------- | :-------- | :--------------------------------- | :------------------------------------------------ |
+| 0   | [Scoped registries](/research/platform-watchlist/scoped-registries/)                   | core      | low (146 / 159 / 26)               | the registry polyfill and its per-shadow registry |
+| 1   | [Disclosure and the top layer](/research/platform-watchlist/disclosure-and-top-layer/) | core      | dialog high, popover low           | the overlay container and its JS placement        |
+| 2   | [Invoker commands](/research/platform-watchlist/invoker-commands/)                     | core      | low (135 / 144 / 26.2)             | `@click` handlers that toggle `opened`            |
+| 3   | [Light dismiss](/research/platform-watchlist/light-dismiss/)                           | core      | low (`closedby`, 134 / 141 / 27.3) | the outside-click listener                        |
+| 4   | [Focus model in lists](/research/platform-watchlist/focus-model-in-lists/)             | core      | no (`focusgroup`, Chrome 150)      | roving tabindex in menu, tabs, listbox            |
+| 5   | [Hover intent](/research/platform-watchlist/hover-intent/)                             | core      | no (`interestfor`, Chrome 149)     | the tooltip open/close timers                     |
+| 6   | [`::state()`](/research/platform-watchlist/state-pseudo-class/)                        | core      | high (125 / 126 / 17.4)            | attribute-classes as the styling contract         |
+| 7   | [Customizable `<select>`](/research/platform-watchlist/customizable-select/)           | core      | no (135 / – / 27)                  | `lion-select-rich` and its listbox dropdown       |
+| 8   | [Anchor positioning](/research/platform-watchlist/anchor-positioning/)                 | core      | low (157 / 162 / 27)               | Popper inside the overlay controller              |
+| 9   | [`ariaNotify()`](/research/platform-watchlist/aria-notify/)                            | core      | low (141 / 150 / 27)               | `aria-live` plumbing in form feedback and toasts  |
+| 10  | [CSS module scripts](/research/platform-watchlist/css-module-scripts/)                 | core      | no (123 / 147 / –)                 | hand-rolled `adoptedStyleSheets` wiring           |
+| 11  | [`@scope`](/research/platform-watchlist/css-scope/)                                    | core      | low (143 / 146 / 26.4)             | per-component style scoping workarounds           |
+| 12  | [`field-sizing`](/research/platform-watchlist/field-sizing/)                           | core      | low (123 / 152 / 26.2)             | the `autosize` dependency                         |
+| 13  | [Scroll-driven animations](/research/platform-watchlist/scroll-driven-animations/)     | extension | low (115 / 159 / 26)               | JS animation for drawer and sheet                 |
+| 14  | [View transitions](/research/platform-watchlist/view-transitions/)                     | extension | low (111 / 144 / 18)               | JS page and dialog transitions                    |
+| 15  | [`::slotted` and `has-slotted`](/research/platform-watchlist/has-slotted/)             | core      | has-slotted no (Firefox 136)       | slot-inspection workarounds                       |
+
+## Which layer
+
+A candidate is either **core** or **extension**. Core behaviour is what a component promises: a field
+validates, a dialog traps focus, a select reports a value. Extension behaviour is what a consumer opts
+into: motion, page transitions, a themed skin. The distinction decides where a candidate lands when it is
+adopted — a core candidate replaces code inside `@lion/ui`, an extension candidate replaces code in an
+extension package that ships separately, so the core bundle does not grow with it.
+
+Scroll-driven animations and view transitions are extension candidates for that reason; the portal's own
+page transitions are an extension concern, while a dialog that morphs from its invoker is behaviour a
+component may own.
 
 ## What this adds up to
 
